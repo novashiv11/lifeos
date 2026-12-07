@@ -5,11 +5,12 @@ const css=`
 .td-row{display:flex;gap:10px;align-items:center;padding:12px 12px 12px 14px;border:1px solid var(--line);border-radius:18px;background:var(--card);min-width:0}
 .td-row.hot{border-color:var(--late);box-shadow:inset 3px 0 0 var(--late)}
 .td-main{flex:1;min-width:0;display:grid;gap:2px;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit}
-.td-main b{font:600 15px var(--body);overflow-wrap:anywhere}.td-main small{color:var(--muted);font:12px var(--mono)}
+.td-main b{font:600 15px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.td-main small{color:var(--muted);font:12px var(--mono)}
 .td-ok{flex:none;width:40px;height:40px;border-radius:12px;background:var(--chip);font-size:18px}
 .td-empty{color:var(--muted);padding:6px 2px}
 .td-tag{margin:0 0 4px;color:var(--muted);font-size:14px}
 .td-late{color:var(--late)}
+.td-doc{width:100%;text-align:left;margin:8px 0 4px;padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:600 15px var(--body)}
 .td-ask{width:100%;margin-top:18px;padding:14px;border-radius:18px;border:1.5px solid var(--accent);background:none;color:var(--accent);font:700 16px var(--body)}`;
 document.head.insertAdjacentHTML("beforeend",`<style>${css}</style>`);
 
@@ -40,7 +41,8 @@ function render2(all,today){
   const extra=S.later.length-LATER_MAX;
   const up=!R2.migrated&&items.size?`<button class="go" style="width:100%;padding:12px;margin-bottom:12px" data-v="migrate">⬆️ Upgrade to v4: records sort ho jayenge (1 min)</button>`:"";
   const empty=!S.late.length&&!S.week.length&&!S.later.length&&!S.nodate.length;
-  return `${up}<p class="td-tag">Likh do, time pe yaad dilaunga. Jaise: "car tax 15 dec" · "rent monthly 1st"</p>
+  return `${up}${empty?`<p class="td-tag">Likh do, time pe yaad dilaunga. Jaise: "car tax 15 dec"</p>`:""}
+    ${EXTRA_VIEWS.docs?`<button class="td-doc" data-v="docs">📄 Explain a bill, payslip or letter ›</button>`:""}
     ${empty?`<p class="td-empty">Abhi kuch yaad nahi dilana 🌿</p>`:""}
     ${part("Late",S.late,true)}${part("Is hafte",S.week)}
     ${part("Baad mein",S.later.slice(0,LATER_MAX),false,extra>0?`<button class="linkbtn" data-v="all">+${extra} aur ›</button>`:"")}${part("Bina date",S.nodate)}

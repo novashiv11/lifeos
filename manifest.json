@@ -26,12 +26,26 @@
   }
  ],
  "share_target": {
-  "action": "./",
-  "method": "GET",
+  "action": "./share",
+  "method": "POST",
+  "enctype": "multipart/form-data",
   "params": {
    "title": "title",
    "text": "text",
-   "url": "url"
+   "url": "url",
+   "files": [
+    {
+     "name": "file",
+     "accept": [
+      "application/pdf",
+      "image/*",
+      "text/csv",
+      ".csv",
+      "text/plain",
+      ".xlsx"
+     ]
+    }
+   ]
   }
  },
  "shortcuts": [
