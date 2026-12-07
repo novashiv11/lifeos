@@ -4,10 +4,22 @@ const SHELL = ["./", "index.html", "pwa.js", "manifest.json", "icon-192.png", "i
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "lifeos-share").map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+// Android share sheet (manifest share_target POST): park a shared file for the Documents screen, or turn text back into GET params.
+async function shareIn(req) {
+  const f = await req.formData(), file = f.get("file");
+  if (file && file.size) {
+    await (await caches.open("lifeos-share")).put("shared-file", new Response(file, { headers: { "content-type": file.type || "application/octet-stream", "x-name": encodeURIComponent(file.name || "shared") } }));
+    return Response.redirect("./?v=docs&shared=1", 303);
+  }
+  const q = new URLSearchParams();
+  for (const k of ["title", "text", "url"]) if (f.get(k)) q.set(k, f.get(k));
+  return Response.redirect("./?" + q, 303);
+}
 self.addEventListener("fetch", e => {
   const req = e.request;
+  if (req.method === "POST" && new URL(req.url).pathname.endsWith("/share")) { e.respondWith(shareIn(req)); return; }
   if (req.method !== "GET") return;
   if (req.mode === "navigate") {  // network first so updates arrive; cache when offline
     e.respondWith(fetch(req).then(r => { caches.open(CACHE).then(c => c.put("index.html", r.clone())); return r; })

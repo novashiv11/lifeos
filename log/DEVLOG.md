@@ -88,3 +88,9 @@ Older entries were removed (privacy); see git history of Project-1 if ever neede
 - Public check: `novashiv11/lifeos` and `Project-1` are both public with GitHub Pages. The GitHub username itself contains personal words (only the founder can rename).
 - Removed from the repo tree: `log/ARCHIVE.md`, `docs/archive/`, founder-specific lines (country, banks, skill names). CLAUDE.md cut to ~20 lines; code map → `docs/MAP.md`.
 - Still in old history (needs founder): Project-1 commits (name, email, a seller name) and the lifeos branch `feat/irish-dispute-skill` (first name). Deleting branches via API is blocked here.
+
+## Session 36 (2026-12-07): House Brain phase 1 — documents + payslip checker (v7.0)
+- Founder's spec: "LifeOS – House Brain". Kept the existing stack (plain JS PWA); plan in `docs/HOUSE_BRAIN.md`.
+- `docs-core.js`: classify (payslip / energy / insurance / revenue), payslip recompute (PAYE, USC, PRSI; 2026 + 2027 config), flags with confidence, actions with due dates; letters: amount + upcoming dates → actions 3 days before.
+- `docs.js`: Documents screen (file, 📷 scan, paste, Android share sheet via sw.js POST /share), PDF text (vendored pdf.js), OCR (tesseract.js on demand), encrypted store, Save → reminders, export / delete all. Home gets one "📄 Explain a bill, payslip or letter" button.
+- Founder's exact payslip numbers checked locally only (not in the public repo); repo tests use made-up figures. OCR verified with a local copy of the CDN files.

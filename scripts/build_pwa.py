@@ -42,6 +42,7 @@ shutil.copy(ROOT / "pwa/privacy.html", DIST / "privacy.html")
 for f in UI:
     shutil.copy(f, DIST / "ui" / f.name)
 shutil.copytree(ROOT / "pwa/screens", DIST / "screens")
+shutil.copytree(ROOT / "app/vendor", DIST / "vendor")  # lazy-loaded readers (pdf.js), fetched only when a PDF is opened
 (DIST / "manifest.json").write_text(json.dumps({
     # `id` resolves against the ORIGIN, not the manifest URL: "./" would mean the whole novashiv11.github.io site and
     # collide with other apps hosted there (it made Chrome think LifeOS was "already installed"). Use the full path.
@@ -50,7 +51,10 @@ shutil.copytree(ROOT / "pwa/screens", DIST / "screens")
     "related_applications": [{"platform": "webapp", "url": f"{PUBLIC_URL}manifest.json"}],
     "categories": ["productivity", "lifestyle", "health"],
     "screenshots": [{"src": "screens/today.png", "sizes": "780x1800", "type": "image/png", "form_factor": "narrow", "label": "Today: brief, renewals and guides"}],
-    "share_target": {"action": "./", "method": "GET", "params": {"title": "title", "text": "text", "url": "url"}},
+    # POST so files can be shared too; sw.js turns a text-only share back into ./?title=&text=&url= (old GET behaviour).
+    "share_target": {"action": "./share", "method": "POST", "enctype": "multipart/form-data",
+                     "params": {"title": "title", "text": "text", "url": "url",
+                                "files": [{"name": "file", "accept": ["application/pdf", "image/*", "text/csv", ".csv", "text/plain", ".xlsx"]}]}},
     "shortcuts": [{"name": "Money", "short_name": "Money", "url": "./?v=money"},
                   {"name": "Jarvis", "short_name": "Jarvis", "url": "./?v=jarvis"}],
     "display": "standalone", "orientation": "portrait", "background_color": "#0b0f0d", "theme_color": "#0b0f0d",

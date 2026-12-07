@@ -2,7 +2,12 @@
 
 Plan of record: this file (2026-11-27). `docs/MASTER_PLAN.md` is the old app plan, kept for reference.
 
-## Now: offload via Jarvis, app frozen (2026-11-27)
+## Now: House Brain (2026-12-07), see `docs/HOUSE_BRAIN.md`
+- [x] Phase 1: documents + payslip checker (v7.0)
+- [ ] Founder: run one real payslip through Documents on his phone
+- [ ] Phase 2 gaps, then Phase 3 autopilot + weekly digest
+
+## Before: offload via Jarvis (2026-11-27)
 Review (product + critic + research): 34 sessions, ~7 home redesigns, no real use. Build only what he repeats.
 - [ ] Founder: Claude Project "Jarvis" set up with the private instructions; upload the `irish-dispute` skill zip
 - [ ] Founder: connect Google Calendar in claude.ai, so Jarvis puts reminders there (phone alerts are reliable; the PWA's are not)
