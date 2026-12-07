@@ -38,3 +38,4 @@
 - 2026-11-22: v5.0 app scope = reminders + capture + Jarvis bridge + money; Cases/Claim/AI chat removed (live in the Claude Project).
 - 2026-11-27: Home = one reminder list ("Yaad"); growth card and home money line deleted. Thinking/help lives in Jarvis (Claude).
 - 2026-11-27: App frozen; Play Store €1–2/mo plan dropped. Life admin = Jarvis (Claude Project + skills) + Google Calendar reminders. Metric: closed loops/week.
+- 2026-12-07: App resumed as "LifeOS – House Brain" (founder's spec). Same stack (plain JS PWA). pdf.js vendored (1.4 MB, lazy); OCR from jsDelivr on demand. Share target is now POST (files); sw.js maps text shares back to GET params.

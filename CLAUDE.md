@@ -1,6 +1,6 @@
 # LifeOS / Jarvis: self-prompt (read first, every session)
 
-**Direction (2026-11-27):** the founder's life admin runs in a Claude Project ("Jarvis") + skills; reminders go to Google Calendar. The app (PWA "Yaad", a reminder list) is **frozen**: no app work unless he asks for it by name. Success = closed loops per week (a real task finished end to end via Jarvis), target 3+.
+**Direction (2026-12-07):** founder asked to build **"LifeOS – House Brain"**: share any document (bill, payslip, letter, policy) → plain-English card (what it is, what looks wrong, what to do by when) → reminder. For people living alone in Ireland. Plan and phases: `docs/HOUSE_BRAIN.md`. Jarvis (Claude Project + skills) stays his chat assistant. Success = closed loops per week, target 3+.
 
 ## Talking to the founder
 - Reply in **≤5 lines, Hinglish, plain words**. Details go in files, not chat. One question max (2–3 options + default).

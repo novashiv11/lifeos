@@ -7,4 +7,5 @@
 - `lifeos/life.json` areas, keywords, lead times, guides (run `scripts/build_app.py` after editing) · `lifeos/*.py` CLI, frozen at v1
 - `pwa/` (pwa.js nudges/install, sw.js offline + periodic sync, privacy.html) · `scripts/build_pwa.py` → `dist/`; deploy = merge into `dev`, `.github/workflows/ci.yml` builds and publishes to `main` (GitHub Pages)
 - Tests: `tests/test_e2e.py` has `PhoneBase` (headless Chromium at `/opt/pw-browsers/chromium`, needs `pip install playwright`, 390×844); `test_v2_*`, `test_money_*`, `test_home_feed.py`
+- `app/ui/docs-core.js` House Brain checkers (classify, payslip PAYE/USC/PRSI with yearly `TAX` config, letters), node-tested in `tests/test_docs_core.py` · `docs.js` Documents view (PDF via `app/vendor/pdfjs`, OCR via tesseract.js from jsDelivr on demand, encrypted IndexedDB `lifeos-docs`, share-sheet files via `sw.js` POST `/share`)
 - Plans: `docs/MASTER_PLAN.md`, `docs/PONYTAIL_REVIEW.md`, `docs/PLAY_STORE.md`
