@@ -30,8 +30,10 @@ const css=`
 .mn-empty{text-align:center;display:grid;gap:10px;padding:18px 8px}`;
 document.head.insertAdjacentHTML("beforeend",`<style>${css}</style>`);
 const GC={Home:"#4f8cff",Living:"#2fbf71",Lifestyle:"#f5a524",People:"#e5484d",Other:"#8b8fa3"};
-const eur=(v,dp)=>{const n=Math.abs(v)>=1000||dp===0?Math.round(v).toLocaleString("en-IE"):(+v).toFixed(2);return `€${n}`};
-const eur2=v=>`€${(+v).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+// Optional ₹ view at the saved rate (settings.rates.INR = € per ₹). Data stays in €.
+const inr=()=>S.settings&&S.settings.showINR&&S.settings.rates.INR>0, cv=v=>inr()?v/S.settings.rates.INR:v, sym=()=>inr()?"₹":"€";
+const eur=(v,dp)=>{v=cv(v);const n=Math.abs(v)>=1000||dp===0?Math.round(v).toLocaleString("en-IE"):(+v).toFixed(2);return `${sym()}${n}`};
+const eur2=v=>`${sym()}${(+cv(v)).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const pct=v=>`${v>=10?Math.round(v):(+v).toFixed(1)}%`;
 const today=()=>R2&&R2.todayIso?R2.todayIso():new Date().toISOString().slice(0,10);
 
@@ -99,7 +101,8 @@ function drillHTML(){
       <small>${esc(t.date)} · ${esc(t.account)} · ${esc(t.kind)}${t.refundOf?" · refund":""}${t.state==="pending"?" · pending":""}</small><small></small>
       <select data-mn-kind="${t.id}" aria-label="Type">${["SPEND","SAVE","INTERNAL","INCOME"].map(k=>`<option${k===t.kind?" selected":""}>${k}</option>`).join("")}</select>
       ${t.kind==="SPEND"?`<select data-mn-cat="${t.id}" aria-label="Category">${cats.map(c=>`<option${c===t.category?" selected":""}>${esc(c)}</option>`).join("")}</select>
-      <label><input type="checkbox" data-mn-all="${t.id}" checked> apply to all from “${esc(M.merchantKey(t.desc))}”</label>`:""}</div>`).join("")||`<p class="mn-sub">Nothing here.</p>`}
+      <label><input type="checkbox" data-mn-all="${t.id}" checked> apply to all from “${esc(M.merchantKey(t.desc))}”</label>
+      <label><input type="checkbox" data-mn-setup="${t.id}" ${t.tag==="setup"?"checked":""}> House setup (one-off)</label>`:""}</div>`).join("")||`<p class="mn-sub">Nothing here.</p>`}
   </div></div>`;
 }
 const n=(v,title,f,cls)=>`<button class="mn-n ${cls||""}" data-mn-drill='${esc(JSON.stringify({title,f}))}'>${v}</button>`;
@@ -130,7 +133,7 @@ function render3(){
   const M=MC(), t=today(), D=M.dashboard(S.txns,S.settings,t), first=M.monthsWithData(S.txns)[0]||D.month, since=ms=>ms.filter(m=>m>=first);
   const months=since(M.prevMonths(D.month,5).reverse().concat(D.month)), cur=D.cur;
   const head=`<div class="mn-row"><label class="go" style="padding:10px 14px;border-radius:14px;cursor:pointer">⬆ Import<input type="file" id="mnFile" accept=".csv,.txt,.xlsx" multiple hidden></label>
-    <span style="display:flex;gap:8px"><button class="linkbtn" data-mn-manual>＋ Manual</button><button class="linkbtn" data-mn-settings>⚙︎</button></span></div>
+    <span style="display:flex;gap:8px"><button class="linkbtn" data-mn-inr aria-pressed="${!!S.settings.showINR}">${S.settings.showINR?"€":"₹"}</button><button class="linkbtn" data-mn-manual>＋ Manual</button><button class="linkbtn" data-mn-settings>⚙︎</button></span></div>
     ${showManual?manualForm():""}${showSettings?settingsPanel():""}`;
   if(!S.txns.length)return `<div class="mn">${head}<div class="mn-card mn-empty"><b>Apni bank files daalo</b>
     <span class="mn-sub">Revolut CSV, Bank of Ireland CSV, ya apna tracker .xlsx. Sab sirf is phone pe, encrypted.</span></div></div>`;
@@ -139,9 +142,10 @@ function render3(){
   const cats=[...new Set(S.txns.filter(x=>x.kind==="SPEND").map(x=>x.category))].sort(); if(!trendCat||!cats.includes(trendCat))trendCat=share[0]?share[0][0]:cats[0];
   const tie=D.tie, ms=M.merchantStats(S.txns,t,8);
   return `<div class="mn">${head}
+  ${D.spikes.map(s=>`<div class="mn-card mn-spike"><b class="mn-warn">⚠ ${n(esc(s.merchant),s.merchant,{merchant:s.merchant})} ${eur(s.now,0)} this week</b><span class="mn-sub">usual ${eur(s.usual,0)} a week</span></div>`).join("")}
   <div class="mn-card"><p class="mn-h">This month so far <span>day ${D.day}/${D.daysInMonth}</span></p>
     <div class="mn-big">${n(eur(cur.spend,0),`Spent · ${D.month}`,{month:D.month,kind:"SPEND"})}</div>
-    <div class="mn-sub">${avg!=null?`usual month ${n(eur(avg,0),"Spending · last 12 months",{kind:"SPEND"})}`:"no history yet"}${cur.pending?` · ${n(eur(cur.pending,0)+" pending",`Pending`,{pending:true})}`:""}</div>
+    <div class="mn-sub">${avg!=null?`usual month ${n(eur(avg,0),"Spending · last 12 months",{kind:"SPEND"})}`:"no history yet"}${cur.pending?` · ${n(eur(cur.pending,0)+" pending",`Pending`,{pending:true})}`:""}${cur.setup?` · house setup ${n(eur(cur.setup,0),`House setup · ${D.month}`,{month:D.month,tag:"setup"})} (not counted)`:""}</div>
     <div class="mn-row"><span>Month-end at this pace</span><b class="${D.overIncome?"mn-warn":""}">${eur(proj,0)}${D.overIncome?` ⚠ more than income ${eur(D.incomeRef,0)}`:""}</b></div></div>
   <div class="mn-grid2">
     <div class="mn-card"><p class="mn-h">Saved · month</p><div class="mn-pct">${D.savingsRate==null?"–":n(pct(D.savingsRate),`Saved · ${D.month}`,{month:D.month,kind:"SAVE"})}</div><span class="mn-sub">${eur(cur.save,0)} of ${eur(cur.income,0)}</span></div>
@@ -149,7 +153,7 @@ function render3(){
   <div class="mn-card"><p class="mn-h">Tie-out · ${D.month} ${tie.gap===0?`<span class="mn-ok">✓ €0 gap</span>`:`<span class="mn-warn">gap ${eur2(tie.gap)}</span>`}</p>
     <div class="mn-tie"><span>Net pay</span><b>${n(eur2(tie.income),`Income · ${D.month}`,{month:D.month,kind:"INCOME"})}</b>
     <span>− Spent</span><b>${n(eur2(tie.spend),`Spent · ${D.month}`,{month:D.month,kind:"SPEND"})}</b>
-    <span>− Saved</span><b>${n(eur2(tie.save),`Saved · ${D.month}`,{month:D.month,kind:"SAVE"})}</b>
+    ${tie.setup?`<span>− House setup</span><b>${eur2(tie.setup)}</b>`:""}<span>− Saved</span><b>${n(eur2(tie.save),`Saved · ${D.month}`,{month:D.month,kind:"SAVE"})}</b>
     <span>= Left</span><b>${eur2(tie.left)}</b><span>Accounts moved</span><b>${eur2(tie.actual)}</b>
     ${tie.gap!==0?`<span>Gap</span><b>${n(eur2(tie.gap),"Gap: own-account moves with one side missing",{ids:tie.gapRows},"mn-warn")}</b>`:""}</div>
     ${tie.gap!==0?`<span class="mn-sub">Gap = transfers between your own accounts where only one side is imported. Import the other account, or mark them.</span>`:""}</div>
@@ -182,6 +186,7 @@ function download(name,text,type){const f=new File([text],name,{type});if(typeof
   else{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=name;a.click()}}
 
 document.addEventListener("change",async e=>{const t=e.target;
+  if(t.dataset&&t.dataset.mnSetup){MC().setTag({txns:S.txns},t.dataset.mnSetup,t.checked?"setup":null);await save();render();return}
   if(t.id==="mnFile"){for(const f of t.files||[]){try{toast(await importFile(f),false)}catch(x){toast("⚠ "+x.message,false)}}render();return}
   if(t.id==="mnRestore"){const f=t.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.txns))throw new Error("not a LifeOS money backup");
       S.txns=d.txns;S.esb=d.esb||null;S.settings=Object.assign(MC().defaultSettings(),d.settings||{});await save();render();toast(`Restored ${S.txns.length} transactions`,false)}catch(x){toast("⚠ "+x.message,false)}return}
@@ -206,6 +211,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.c
   if(b.hasAttribute("data-mn-close")&&(e.target===b||b.tagName==="BUTTON")){drill=null;render();return}
   if(b.hasAttribute("data-mn-manual")){showManual=!showManual;render();return}
   if(b.hasAttribute("data-mn-settings")){showSettings=!showSettings;render();return}
+  if(b.hasAttribute("data-mn-inr")){S.settings.showINR=!S.settings.showINR;await save();render();return}
   if(b.dataset.mnExport==="json"){download(`lifeos-money-${today()}.json`,JSON.stringify({app:"LifeOS money",format:1,txns:S.txns,esb:S.esb,settings:S.settings},null,1),"application/json");return}
   if(b.dataset.mnExport==="csv"){download(`lifeos-money-${today()}.csv`,MC().toCSV(S.txns),"text/csv");return}
   if(b.hasAttribute("data-mn-wipe")){if(b.dataset.sure){S.txns=[];S.esb=null;S.settings=MC().defaultSettings();await save();showSettings=false;render();toast("Money data deleted",false)}
