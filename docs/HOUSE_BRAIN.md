@@ -8,7 +8,7 @@
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Document pipeline (file, camera, share sheet, paste; PDF text, OCR fallback, CSV/XLSX) + payslip checker + letter dates | **Done** (v7.0) |
-| 2 | Money picture: Revolut CSV/XLSX + BOI CSV, SPEND/SAVE/INTERNAL/INCOME, refunds, pending, learning rules, month vs average, savings rate, tie-out, top 3 changes | Mostly exists in `money-core.js`; to add: weekly spike alert, "house setup" tag, INR toggle check |
+| 2 | Money picture: Revolut CSV/XLSX + BOI CSV, SPEND/SAVE/INTERNAL/INCOME, refunds, pending, learning rules, month vs average, savings rate, tie-out, top 3 changes | **Done** (v8.2): weekly spike card (last 7 days vs 12-week usual), "House setup" tick on a transaction (kept out of spending, shown on its own line and in tie-out), ₹ view toggle |
 | 3 | Autopilot: reminders from documents + onboarding checklist (boiler, LPT 2 Dec / 11 Jan, insurance, energy contract end, PRSI Treatment Benefit yearly, pet meds monthly, health checks, dispute follow-ups); weekly "admin hour" digest (max 5); "can wait" snooze | **Done** (v8.1): setup checklist, "Can wait" (`snooze_until`), weekly digest nudge. Reminders from papers: done in phase 1 |
 | 4 | Energy bill checker (units × rates + standing charge − discount + VAT 9%, cost/day, kWh/day vs history, contract end, price jumps) and home insurance (sections, excesses, NCD protected, helpline, clause quotes for questions) | Later |
 

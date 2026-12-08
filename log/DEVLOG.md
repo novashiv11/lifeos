@@ -100,3 +100,8 @@ Older entries were removed (privacy); see git history of Project-1 if ever neede
 - Phase 3: `setup.js` 2-minute house setup (LPT 2 Dec / 11 Jan, boiler, insurance, energy end, PRSI dental+eye, GP, pet meds off by default; unknown dates stay empty, never guessed) + admin-hour day (default Sat).
 - "Can wait" on Do next → `snooze_until` = next admin day; no daily nag while waiting; weekly `digest` notification with max 5 things.
 - Bug caught by test: setup inputs were wiped by re-renders → typed values kept in memory.
+
+## Session 38 (2026-12-08): CI flake fix + phase 2 money gaps (v8.2)
+- Dev CI red after PR #8: share test timed out waiting for the service worker. `PhoneBase.wait_sw()` waits for ready, reloads until it controls (PR #9).
+- `money-core.js`: `weeklySpikes` (≥€50 and ≥2× usual+20, or ≥€200 with no history), `setup` tag kept out of spend/categories, tie-out line, `setTag`.
+- `money.js`: spike cards on top, "House setup" tick in drill-down, ₹ toggle (rate from settings, data stays €).

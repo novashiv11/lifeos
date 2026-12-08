@@ -2,7 +2,7 @@
 encrypted at rest (nothing readable in storage), survives reload, export."""
 import calendar
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from tests.test_e2e import PhoneBase
@@ -88,6 +88,25 @@ class MoneyScreenTest(PhoneBase):
         csv = self.pg.evaluate("MoneyCore.toCSV(EXTRA_VIEWS.money._test.S.txns)")
         self.assertIn("Plumber cash,-90", csv)
 
+    def test_spike_card_setup_tag_and_rupees(self):
+        t = date.today()
+        old = lambda w: (t - timedelta(days=7 * w)).isoformat()
+        rows = ["Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance"]
+        rows += [f"CARD_PAYMENT,Current,{old(w)} 10:00:00,{old(w)} 10:00:00,Amazon.ie*AA,-60.00,0.00,EUR,COMPLETED,0" for w in range(2, 13)]
+        rows.append(f"CARD_PAYMENT,Current,{t.isoformat()} 09:00:00,{t.isoformat()} 09:00:00,Amazon.ie*BB,-423.00,0.00,EUR,COMPLETED,0")
+        (Path(self.tmp) / "spike.csv").write_text("\n".join(rows) + "\n")
+        self.imp("spike.csv")
+        spike = self.pg.inner_text(".mn-spike")
+        self.assertIn("€423 this week", spike)
+        self.assertIn("usual €55", spike)
+        self.pg.click(".mn-spike .mn-n")                                   # drill into the merchant
+        self.pg.locator(".mn-tx", has_text="Amazon.ie*BB").locator("[data-mn-setup]").check()
+        self.pg.wait_for_function("!document.querySelector('.mn-spike')")
+        self.assertIn("house setup €423", self.pg.inner_text("#view"))
+        self.pg.click(".mn-drill button[data-mn-close]")
+        self.pg.click("[data-mn-inr]")
+        self.pg.wait_for_function("document.querySelector('.mn-big').textContent.includes('₹')")
+
 
 class MoneyFilesTest(PhoneBase):
     """The import button also takes the tracker .xlsx (Ledger sheet) and an ESB smart-meter file."""
@@ -107,6 +126,7 @@ class MoneyFilesTest(PhoneBase):
         self.assertTrue(self.pg.evaluate("Object.keys(EXTRA_VIEWS.money._test.S.settings.rules).length > 0"))  # rules learned from the tracker
         self.pg.set_input_files("#mnFile", [str(ep)])
         self.pg.wait_for_function("EXTRA_VIEWS.money._test.S.esb && EXTRA_VIEWS.money._test.S.esb.daily.length >= 8")
+
 
 
 if __name__ == "__main__":
