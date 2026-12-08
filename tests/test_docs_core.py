@@ -95,7 +95,7 @@ class DocsCoreTest(unittest.TestCase):
         t = ("Revenue - Local Property Tax 2027\nAmount due: €405.00\nChoose your payment method by 2 December 2026.\n"
              "If you pay in full, payment is due by 11 January 2027.")
         c = self.card(t, today="2026-11-20")
-        self.assertEqual(c["type"], "revenue")
+        self.assertEqual(c["type"], "lpt")  # LPT letters get the band check (none here: dates still work)
         self.assertEqual(c["facts"]["amount"], 405.0)
         self.assertEqual(c["facts"]["dates"], ["2026-12-02", "2027-01-11"])
         self.assertEqual([a["due"] for a in c["actions"]], ["2026-11-29", "2027-01-08"])  # 3 days before each date
