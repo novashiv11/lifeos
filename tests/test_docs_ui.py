@@ -7,6 +7,7 @@ from pathlib import Path
 
 from tests.test_e2e import PhoneBase
 from tests.test_docs_core import slip
+from tests.test_docs_bills import bill, policy
 
 
 class DocsUITest(PhoneBase):
@@ -46,6 +47,26 @@ class DocsUITest(PhoneBase):
         self.pg.click("[data-dc-open]")
         self.assertIn("PAYE too high", self.pg.text_content("#view"))
         self.assertEqual(self.pg.evaluate("document.documentElement.scrollWidth"), 390)
+
+    def test_energy_bill_and_insurance_cards(self):
+        self.open_docs()
+        self.pg.click("text=Paste text")
+        self.pg.fill("#dcText", bill(total="246.81"))
+        self.pg.click("[data-dc-paste]")
+        self.assertEqual(self.pg.inner_text("#view .dc-verdict"), "1 thing to check.")
+        self.assertIn("€246.81 total", self.pg.inner_text("#view .dc-card"))
+        self.pg.click("text=Details")
+        self.assertIn("kWh a day: 9.34", self.pg.inner_text("#view .dc-card"))
+        self.assertIn("Top unit rate: 35c/kWh", self.pg.inner_text("#view .dc-card"))
+        self.pg.click("[data-dc-drop]")
+        self.pg.click("text=Paste text")
+        self.pg.fill("#dcText", policy())
+        self.pg.click("[data-dc-paste]")
+        self.assertIn("Home insurance", self.pg.inner_text("#view .dc-card h3"))
+        self.pg.click("text=Details")
+        card = self.pg.inner_text("#view .dc-card")
+        self.assertIn("Buildings: not covered", card)
+        self.assertIn("Claims line: 1800 000 000", card)
 
     def test_pdf_upload(self):
         other = self.ctx.new_page()

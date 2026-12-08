@@ -8,7 +8,8 @@ Plan of record: this file (2026-11-27). `docs/MASTER_PLAN.md` is the old app pla
 - [x] Home v8 (Add a paper → Do next → this week)
 - [x] Phase 3: house setup, Can wait, weekly admin-hour digest (v8.1)
 - [x] Phase 2 gaps: spike alert, house-setup tag, ₹ toggle (v8.2)
-- [ ] Phase 4: energy bill + home insurance checkers
+- [x] Phase 4: energy bill + home insurance checkers (v8.3)
+- [ ] Founder: run one real energy bill and the insurance schedule through Papers
 
 ## Before: offload via Jarvis (2026-11-27)
 Review (product + critic + research): 34 sessions, ~7 home redesigns, no real use. Build only what he repeats.
