@@ -27,16 +27,24 @@
   function plan() {
     const out = [];
     for (const i of items.values()) {
-      if (!i.due || i.done) continue;
+      if (!i.due || i.done || (i.snooze_until && i.snooze_until > today())) continue;  // "can wait" → only in the admin-hour digest
       const d = i.due.slice(0, 10);
       out.push({ date: d, kind: "due", text: i.text });
       const lead = leadDays(i);
       if (lead > 14) out.push({ date: iso(addDays(fromIso(d), -lead)), kind: "window", text: i.text });
     }
+    // Weekly admin hour: one notification with at most 5 things due by the following week, most urgent first.
+    const day = window.LIFEOS_ADMIN_DAY && window.LIFEOS_ADMIN_DAY();
+    if (day) {
+      const until = iso(addDays(fromIso(day), 7)), short = t => t.length > 32 ? t.slice(0, 31) + "…" : t;
+      const top = [...items.values()].filter(i => i.due && !i.done && i.due.slice(0, 10) <= until).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 5);
+      if (top.length) out.push({ date: day, kind: "digest", text: `Admin hour: ${top.length} thing${top.length > 1 ? "s" : ""} · ${top.map(i => short(i.text)).join(", ")}` });
+    }
     return out;
   }
   // Same rule as sw.js nudgeLines(): keep both in sync.
   const nudgeLines = (nudges, t) => [
+    ...nudges.filter(n => n.kind === "digest" && n.date === t).map(n => n.text),
     ...nudges.filter(n => n.kind === "window" && n.date === t).map(n => "Start now: " + n.text),
     ...nudges.filter(n => n.kind === "due" && n.date === t).map(n => "Today: " + n.text),
     ...nudges.filter(n => n.kind === "due" && n.date < t).map(n => "Overdue: " + n.text)];
