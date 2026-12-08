@@ -97,7 +97,7 @@ function recompute(p,opts={}){
     paye:round2(paye),usc:round2(usc),prsi:round2(prsi),prsiRate:rate}}
 function checkPayslip(text,opts={}){
   const p=parsePayslip(text), r=recompute(p,opts), problems=[], actions=[], today=opts.today||iso(new Date());
-  const hist=(opts.history||[]).filter(h=>h&&h.facts);
+  const hist=(opts.history||[]).filter(h=>h&&h.facts&&(!h.type||h.type==="payslip"));
   const ask=(t,days=5)=>actions.push({text:t,due:addDays(today,days)});
   if(!p.freq)problems.push({text:"Couldn't read how often you're paid (weekly / monthly / four-weekly), so tax wasn't rechecked.",confidence:"low"});
   if(p.gross==null)problems.push({text:"Couldn't read the gross pay, so tax wasn't rechecked.",confidence:"low"});
@@ -142,15 +142,111 @@ function checkLetter(text,type,opts={}){
   const problems=[];
   if(amount==null)problems.push({text:"Couldn't read an amount due.",confidence:"low"});
   if(!future.length)problems.push({text:"No upcoming dates found.",confidence:"low"});
-  if(type==="energy"||type==="insurance")problems.push({text:`The full ${type} checker comes in a later version; only dates and amounts were read.`,confidence:"low"});
   return {type,title:label,summary:[`${label}${type==="unknown"?" (couldn't tell what kind)":""}.`,`Amount: ${eur(amount)}.`,
       future.length?`Next date: ${nice(future[0].iso)}.`:"No upcoming dates found."],
     problems,actions,facts:{amount,dates:future.map(d=>d.iso)}}}
 
+/* ---------- energy bill: recompute the lines, compare with past bills ---------- */
+const MONEY_G=new RegExp(MONEY_RE.source,"ig");
+const lastMoney=l=>{let m,v=null;MONEY_G.lastIndex=0;while((m=MONEY_G.exec(l)))v=parseFloat(m[1].replace(/,/g,""));return v};
+const euroRate=(n,unit)=>unit||n>2?n/100:n; // "35.00c" or "35.0" are cents, "€0.35" is euro
+const RATE=String.raw`\s*(?:@|x|×|at)\s*(€)?\s*(\d+(?:\.\d+)?)\s*(c\b|cents?)?`;
+const UNITS_RE=new RegExp(String.raw`(\d[\d,]*(?:\.\d+)?)\s*(?:kwh|units?)`+RATE,"i");
+const DAYS_RE=new RegExp(String.raw`(\d+)\s*days?`+RATE,"i");
+const datesNear=(text,re,today)=>datesIn(text).filter(d=>d.iso>=(today||"")&&re.test(text.slice(Math.max(0,d.at-45),d.at).toLowerCase()));
+const daysBetween=(a,b)=>Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5);
+const verdict=(bad,ok)=>bad.length?`${bad.length} thing${bad.length>1?"s":""} to check.`:ok;
+function charge(l){const m=DAYS_RE.exec(l);return m?{days:+m[1],amount:round2(+m[1]*euroRate(+m[3],m[4]))}:{amount:lastMoney(l)}}
+function parseEnergy(text){
+  const L=linesOf(text), e={units:[],standing:null,pso:null,discount:0,vat:null,total:null,days:null};
+  for(const l of L){
+    const u=UNITS_RE.exec(l);
+    if(u&&!/total/i.test(l)){e.units.push({label:(l.slice(0,u.index).replace(/[^a-z ]/gi,"").trim()||"Units"),kwh:+u[1].replace(/,/g,""),rate:euroRate(+u[3],u[4])});continue}
+    if(/standing/i.test(l)&&e.standing==null){const c=charge(l);e.standing=c.amount;if(c.days)e.days=c.days;continue}
+    if(/\bpso\b/i.test(l)&&e.pso==null){e.pso=charge(l).amount;continue}
+    if(/discount|credit applied/i.test(l)&&!/no claims/i.test(l)){const v=lastMoney(l);if(v)e.discount=round2(e.discount+Math.abs(v));continue}
+    if(/\bvat\b/i.test(l)&&!/reg|number|no\./i.test(l)&&e.vat==null){e.vat=lastMoney(l);continue}
+    if(/total (due|amount|charges|this bill|payable)|amount (due|payable)|balance due|new charges/i.test(l)&&!/kwh|units/i.test(l)&&e.total==null)e.total=lastMoney(l);
+  }
+  const period=L.find(l=>/period|billing|from/i.test(l)&&datesIn(l).length>=2);
+  if(period){const d=datesIn(period).map(x=>x.iso).sort();e.days=daysBetween(d[0],d[d.length-1])+1}
+  e.kwh=e.units.reduce((a,u)=>a+u.kwh,0);
+  e.unitCost=round2(e.units.reduce((a,u)=>a+u.kwh*u.rate,0));
+  e.rate=e.units.length?Math.max(...e.units.map(u=>u.rate)):null;
+  e.estimated=/\bestimated\b|\(e\)/i.test(text);
+  e.directDebit=/direct debit/i.test(text);
+  return e}
+function checkEnergy(text,opts={}){
+  const today=opts.today||iso(new Date()), e=parseEnergy(text), problems=[], actions=[];
+  const ask=(t,due)=>actions.push({text:t,due:due<today?today:due});
+  const hist=(opts.history||[]).filter(h=>h&&h.type==="energy"&&h.facts);
+  const sub=e.units.length?round2(e.unitCost+(e.standing||0)+(e.pso||0)-e.discount):null;
+  if(sub!=null&&e.total!=null){const want=round2(sub*1.09);
+    if(Math.abs(want-e.total)>2){problems.push({text:`The lines add up to ${eur(want)} with 9% VAT; the bill says ${eur(e.total)}.`,confidence:"medium"});ask("Ask the supplier to explain the bill total",addDays(today,5))}}
+  if(sub!=null&&e.vat!=null&&Math.abs(e.vat-sub*0.09)>1)problems.push({text:`VAT is ${eur(e.vat)}; 9% of ${eur(sub)} is ${eur(sub*0.09)}.`,confidence:"medium"});
+  if(!e.units.length)problems.push({text:"Couldn't read units and rates, so the bill wasn't rechecked.",confidence:"low"});
+  if(e.estimated){problems.push({text:"This bill uses an estimated meter reading.",confidence:"medium"});ask("Send a meter reading to the supplier",addDays(today,2))}
+  const kwhDay=e.days&&e.kwh?round2(e.kwh/e.days):null, costDay=e.days&&e.total!=null?round2(e.total/e.days):null;
+  const prevUse=hist.map(h=>h.facts.kwhDay).filter(x=>typeof x==="number");
+  if(kwhDay&&prevUse.length){const avg=prevUse.reduce((a,b)=>a+b,0)/prevUse.length;
+    if(kwhDay>avg*1.3)problems.push({text:`Using ${kwhDay} kWh a day vs your usual ${round2(avg)}.`,confidence:"medium"})}
+  const prevRate=hist.map(h=>h.facts.rate).filter(x=>typeof x==="number")[0];
+  if(e.rate&&prevRate&&e.rate>prevRate*1.05){problems.push({text:`Unit rate up from ${round2(prevRate*100)}c to ${round2(e.rate*100)}c.`,confidence:"high"});
+    ask("Compare energy prices (switcher.ie or bonkers.ie)",addDays(today,7))}
+  const end=datesIn(text).filter(d=>/contract|tariff|fixed|price (is )?(fixed|guaranteed)|ends?\b/.test(text.slice(Math.max(0,d.at-45),d.at).toLowerCase())&&!/period|from/.test(text.slice(Math.max(0,d.at-20),d.at).toLowerCase()))[0];
+  if(end&&end.iso<today&&/contract|tariff|fixed/i.test(text.slice(Math.max(0,end.at-45),end.at))){problems.push({text:`Your contract ended on ${nice(end.iso)}; you may be on a dearer standard rate.`,confidence:"high"});
+    if(!actions.some(a=>/Compare/.test(a.text)))ask("Compare energy prices (switcher.ie or bonkers.ie)",addDays(today,7))}
+  else if(end&&end.iso>=today)ask(`Contract ends ${nice(end.iso)}: compare and switch`,addDays(end.iso,-14));
+  const due=datesNear(text,/due|pay(ment)? by|payment date|debited|collected/,today)[0];
+  if(due&&!e.directDebit)ask(`Pay energy bill${e.total!=null?` ${eur(e.total)}`:""}`,addDays(due.iso,-2));
+  const bad=problems.filter(x=>x.confidence!=="low");
+  return {type:"energy",title:`Energy bill${e.days?` · ${e.days} days`:""}`,
+    summary:["Energy bill.",[e.total!=null?`${eur(e.total)} total`:"Total not read",costDay!=null?`${eur(costDay)} a day`:null,kwhDay!=null?`${kwhDay} kWh a day`:null].filter(Boolean).join(" · ")+".",
+      verdict(bad,e.units.length?"The bill adds up. Nothing wrong.":"Dates read; amounts not rechecked.")],
+    problems,actions,facts:{days:e.days,kwh:e.kwh||null,kwhDay,costDay,rate:e.rate,standing:e.standing,discount:e.discount||null,vat:e.vat,total:e.total,
+      contractEnd:end?end.iso:null,due:due?due.iso:null,estimated:e.estimated||null}}}
+
+/* ---------- home insurance: what's covered, excess, no-claims, renewal ---------- */
+const SECTIONS=[["Buildings",/^\W*buildings?\b/i],["Contents",/^\W*contents\b/i],["Accidental damage",/^\W*accidental damage\b/i],
+  ["All risks (items away from home)",/^\W*(all risks|personal (possessions|belongings)|unspecified items)\b/i],["Legal expenses",/^\W*legal (expenses|protection)\b/i],
+  ["Home emergency",/^\W*(home emergency|emergency assistance)\b/i],["Liability",/^\W*(public |personal |occupiers'? )?liability\b/i]];
+const OFF=/not (covered|insured|included|selected|chosen)|excluded|\bno\b|✗|\bn\/a\b|\bnil\b|declined/i, ON=/covered|insured|included|selected|\byes\b|✓|€\s*\d|\d{3,}/i;
+function checkInsurance(text,opts={}){
+  const today=opts.today||iso(new Date()), L=linesOf(text), problems=[], actions=[];
+  const ask=(t,due)=>actions.push({text:t,due:due<today?today:due});
+  const hist=(opts.history||[]).filter(h=>h&&h.type==="insurance"&&h.facts);
+  const sections={};
+  for(const l of L)for(const [name,re] of SECTIONS)if(re.test(l)&&!(name in sections)){const rest=l.replace(re,"");
+    sections[name]=OFF.test(rest)?false:ON.test(rest)?true:null;break}
+  const off=Object.keys(sections).filter(k=>sections[k]===false);
+  if(off.length)problems.push({text:`Not covered: ${off.join(", ")}.`,confidence:"medium",quote:L.filter(l=>SECTIONS.some(([n,re])=>off.includes(n)&&re.test(l))).join(" / ")});
+  const exLine=L.find(l=>/\b(standard |policy |voluntary )?excess\b/i.test(l)&&!/subsidence|flood|escape of water/i.test(l)&&lastMoney(l)!=null);
+  const excess=exLine?money(exLine.slice(exLine.search(/excess/i))):null;
+  if(excess!=null&&excess>=500)problems.push({text:`Excess is ${eur(excess)}: you pay that much of every claim.`,confidence:"medium",quote:exLine});
+  const ncdLine=L.find(l=>/no claims?|\bncd\b|\bncb\b/i.test(l));
+  const ncd=ncdLine?{years:(/(\d+)\s*(\+\s*)?years?/i.exec(ncdLine)||[])[1]||null,protected:/protected/i.test(ncdLine)&&!/not protected|unprotected/i.test(ncdLine)}:null;
+  if(ncd&&!ncd.protected)problems.push({text:"No-claims discount isn't protected: one claim could raise the price.",confidence:"medium",quote:ncdLine});
+  const prLine=L.find(l=>/total (annual )?premium|annual premium|premium payable|total payable|amount payable/i.test(l)&&lastMoney(l)!=null)||L.find(l=>/premium/i.test(l)&&lastMoney(l)!=null);
+  const premium=prLine?lastMoney(prLine):null;
+  const prev=hist.map(h=>h.facts.premium).filter(x=>typeof x==="number")[0];
+  const renewal=datesIn(text).filter(d=>d.iso>=today&&/renew|expir|end|period|\bto\b|until/.test(text.slice(Math.max(0,d.at-45),d.at).toLowerCase())).sort((a,b)=>b.iso.localeCompare(a.iso))[0];
+  if(premium!=null&&prev&&premium>prev*1.1){problems.push({text:`Premium up from ${eur(prev)} to ${eur(premium)} (+${Math.round((premium/prev-1)*100)}%).`,confidence:"high",quote:prLine});
+    ask("Ask the insurer for a lower price, or switch",renewal?addDays(renewal.iso,-14):addDays(today,7))}
+  if(renewal)ask(`Insurance renews ${nice(renewal.iso)}: get 2 quotes`,addDays(renewal.iso,-21));
+  else problems.push({text:"Couldn't read the renewal date.",confidence:"low"});
+  const hl=L.find(l=>/helpline|claims? (line|number|phone)|emergency|call us|freephone/i.test(l)&&/(\+353|\b0|\b1[58]\d0)[\d\s-]{6,13}\d/.test(l));
+  const helpline=hl?/(\+353|\b0|\b1[58]\d0)[\d\s-]{6,13}\d/.exec(hl)[0].trim():null;
+  const home=/home|house|buildings|contents/i.test(text);
+  const bad=problems.filter(x=>x.confidence!=="low");
+  return {type:"insurance",title:`${home?"Home insurance":"Insurance"}${renewal?` · renews ${nice(renewal.iso)}`:""}`,
+    summary:[`${home?"Home insurance":"Insurance"}.`,[premium!=null?`Premium ${eur(premium)}`:null,excess!=null?`excess ${eur(excess)}`:null,helpline?`claims ${helpline}`:null].filter(Boolean).join(" · ")+".",
+      verdict(bad,"Cover looks complete. Nothing wrong.")],
+    problems,actions,facts:{premium,excess,renewal:renewal?renewal.iso:null,helpline,ncd:ncd?`${ncd.years?ncd.years+" years, ":""}${ncd.protected?"protected":"not protected"}`:null,sections}}}
+
 function explain(text,opts={}){
   const type=opts.type||classify(text);
-  return type==="payslip"?checkPayslip(text,opts):checkLetter(text,type,opts)}
+  return type==="payslip"?checkPayslip(text,opts):type==="energy"?checkEnergy(text,opts):type==="insurance"?checkInsurance(text,opts):checkLetter(text,type,opts)}
 
-const API={TAX,PERIODS,classify,parsePayslip,recompute,checkPayslip,checkLetter,explain,datesIn,money,round2};
+const API={TAX,PERIODS,classify,parsePayslip,recompute,checkPayslip,checkLetter,checkEnergy,parseEnergy,checkInsurance,explain,datesIn,money,round2};
 root.DocsCore=API; if(typeof module!=="undefined")module.exports=API;
 })(typeof window!=="undefined"?window:globalThis);

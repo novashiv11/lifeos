@@ -13,6 +13,7 @@ const css=`
 .dc details{display:grid;gap:8px}
 .dc-li{display:grid;gap:4px;padding:10px 12px;border-radius:14px;background:var(--chip);font-size:14px;overflow-wrap:anywhere}
 .dc-li small{color:var(--muted);font:12px var(--mono)}
+.dc-li q{color:var(--muted);font-size:12px;font-style:italic}
 .dc-high{box-shadow:inset 3px 0 0 var(--late)}.dc-medium{box-shadow:inset 3px 0 0 var(--warn)}
 .dc-facts{display:grid;gap:4px;font:13px var(--mono);color:var(--muted)}
 .dc-facts b{color:var(--fg);font-weight:600}
@@ -65,11 +66,10 @@ const isBankCsv=t=>/started date.*description.*amount|^date,.*(details|descripti
 
 /* ---------- flow ---------- */
 function busy(msg){S.busy=msg;render()}
-function pastCards(type){return S.docs.filter(d=>d.card.type===type).map(d=>d.card)}
 async function explainText(text,name){
   if(!S.loaded)await load();
   if(isBankCsv(text)){S.busy="";toast("This is a bank statement → opening Money to import it",false);view="money";render();return}
-  const card=DC().explain(text,{today:R2.todayIso(),history:pastCards("payslip"),expect:S.expect});
+  const card=DC().explain(text,{today:R2.todayIso(),history:S.docs.map(d=>d.card),expect:S.expect});
   S.current={id:Date.now(),name:name||"Pasted text",added:R2.todayIso(),text,card};S.busy="";S.open=null;render();window.scrollTo(0,0)}
 async function handleFile(f){if(!f)return;try{await explainText(await fileText(f),f.name)}catch(e){S.busy="";render();toast(e.message||"Couldn't read that file",false)}}
 async function keep(){const d=S.current;if(!d)return;S.docs.unshift(d);await save();
@@ -83,16 +83,21 @@ async function sharedFile(){ // the service worker parks a file shared from Andr
 /* ---------- render ---------- */
 const eur=n=>n==null?"couldn't read":"€"+Number(n).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2});
 const day=s=>new Date(s+"T12:00").toLocaleDateString("en-IE",{day:"numeric",month:"short"});
-const FACT_LABEL={payDate:"Pay date",frequency:"Paid",gross:"Gross",net:"Take-home",paye:"PAYE",usc:"USC",prsi:"PRSI",pension:"Pension",creditsYear:"Tax credits (year)",cutoffYear:"Cut-off (year)",amount:"Amount",dates:"Dates"};
+const FACT_LABEL={payDate:"Pay date",frequency:"Paid",gross:"Gross",net:"Take-home",paye:"PAYE",usc:"USC",prsi:"PRSI",pension:"Pension",creditsYear:"Tax credits (year)",cutoffYear:"Cut-off (year)",amount:"Amount",dates:"Dates",
+  days:"Days",kwh:"kWh",kwhDay:"kWh a day",costDay:"Cost a day",rate:"Top unit rate",standing:"Standing charge",discount:"Discount",vat:"VAT",total:"Total",
+  contractEnd:"Contract ends",due:"Due",estimated:"Estimated reading",premium:"Premium",excess:"Excess",renewal:"Renews",helpline:"Claims line",ncd:"No-claims"};
+const PLAIN=new Set(["days","kwh","kwhDay","frequency","helpline","ncd","payDate"]),DAYK=new Set(["contractEnd","due","renewal"]);
+const fact=(k,v)=>k==="rate"?`${Math.round(v*10000)/100}c/kWh`:v===true?"yes":DAYK.has(k)?day(v):PLAIN.has(k)||typeof v!=="number"?String(v):eur(v);
 function factLines(f){return Object.entries(f).filter(([k,v])=>FACT_LABEL[k]&&v!=null&&!(Array.isArray(v)&&!v.length)).map(([k,v])=>
-  `<div>${FACT_LABEL[k]}: <b>${esc(typeof v==="number"?eur(v):Array.isArray(v)?v.map(day).join(", "):String(v))}</b></div>`).join("")+
+  `<div>${FACT_LABEL[k]}: <b>${esc(Array.isArray(v)?v.map(day).join(", "):fact(k,v))}</b></div>`).join("")+
+  Object.entries(f.sections||{}).map(([k,v])=>`<div>${esc(k)}: <b>${v?"covered":v===false?"not covered":"?"}</b></div>`).join("")+
   Object.entries(f.variable||{}).map(([k,v])=>`<div>${esc(k)}: <b>${eur(v)}</b></div>`).join("")}
 // Card (v8): title, one bold verdict, one line, the actions, ONE button. Reasons, facts and the read text sit under "Details".
 function cardHtml(d,fresh){const c=d.card;
   return `<div class="dc-card"><h3>${esc(c.title)}</h3><p class="dc-verdict">${esc(c.summary[2])}</p><p class="dc-sub">${esc(c.summary[1])}</p>
     ${c.actions.map(a=>`<div class="dc-li">${esc(a.text)}<small>by ${day(a.due)}</small></div>`).join("")}
     ${fresh?`<button class="go" style="padding:16px;font-size:16px" data-dc-keep>${c.actions.length?"Remind me":"Save"}</button>`:""}
-    <details><summary>Details</summary>${c.problems.map(p=>`<div class="dc-li dc-${p.confidence}">${esc(p.text)}</div>`).join("")}
+    <details><summary>Details</summary>${c.problems.map(p=>`<div class="dc-li dc-${p.confidence}">${esc(p.text)}${p.quote?`<q>${esc(p.quote)}</q>`:""}</div>`).join("")}
       <div class="dc-facts">${factLines(c.facts)}</div><pre>${esc(d.text.slice(0,4000))}</pre></details>
     ${fresh?`<button class="linkbtn" data-dc-drop>Don't save</button>`:`<button class="linkbtn" data-dc-close>Close</button>`}</div>`}
 function render3(){

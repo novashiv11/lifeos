@@ -105,3 +105,5 @@ Older entries were removed (privacy); see git history of Project-1 if ever neede
 - Dev CI red after PR #8: share test timed out waiting for the service worker. `PhoneBase.wait_sw()` waits for ready, reloads until it controls (PR #9).
 - `money-core.js`: `weeklySpikes` (≥€50 and ≥2× usual+20, or ≥€200 with no history), `setup` tag kept out of spend/categories, tie-out line, `setTag`.
 - `money.js`: spike cards on top, "House setup" tick in drill-down, ₹ toggle (rate from settings, data stays €).
+- Phase 4 (v8.3): energy bill recompute (units × rate + standing + PSO − discount, 9% VAT; >€2 gap flagged), kWh/day and unit rate vs last bill, estimated reading → "send a reading", contract end → compare 14 days before, no pay reminder on direct debit.
+- Home insurance: covered / not covered per section, excess ≥€500, unprotected no-claims, premium +10% vs last year, renewal → 2 quotes 21 days before, claims line. Flags quote the source line.
