@@ -22,10 +22,12 @@ class DocsUITest(PhoneBase):
 
     def test_paste_payslip_save_sets_reminders_encrypted(self):
         self.open_docs()
-        self.pg.click("text=Paste text instead")
+        self.pg.click("text=Paste text")
         self.pg.fill("#dcText", slip(paye="720.00"))
         self.pg.click("[data-dc-paste]")
-        card = self.pg.inner_text("#view")
+        self.assertEqual(self.pg.inner_text("#view .dc-verdict"), "2 things to check.")
+        self.assertEqual(self.pg.inner_text("[data-dc-keep]"), "Remind me")
+        card = self.pg.text_content("#view")
         self.assertIn("Payslip", card)
         self.assertIn("PAYE too high by €9.23", card)
         self.assertIn("below the standard", card)
@@ -42,7 +44,7 @@ class DocsUITest(PhoneBase):
         self.open_docs()
         self.pg.wait_for_selector("[data-dc-open]")
         self.pg.click("[data-dc-open]")
-        self.assertIn("PAYE too high", self.pg.inner_text("#view"))
+        self.assertIn("PAYE too high", self.pg.text_content("#view"))
         self.assertEqual(self.pg.evaluate("document.documentElement.scrollWidth"), 390)
 
     def test_pdf_upload(self):
@@ -55,7 +57,7 @@ class DocsUITest(PhoneBase):
             self.open_docs()
             self.pg.set_input_files("#dcFile", str(pdf))
             self.pg.wait_for_selector("[data-dc-keep]", timeout=20000)
-        view = self.pg.inner_text("#view")
+        view = self.pg.text_content("#view")
         self.assertIn("Gross €4,200.00", view)
         self.assertNotIn("PAYE too", view)
 
@@ -78,12 +80,12 @@ class DocsUITest(PhoneBase):
 
     def test_export_and_delete_all(self):
         self.open_docs()
-        self.pg.click("text=Paste text instead")
+        self.pg.click("text=Paste text")
         self.pg.fill("#dcText", slip(credits="4,000.00", paye="695.39"))
         self.pg.click("[data-dc-paste]")
         self.assertIn("Nothing to do", self.pg.inner_text("#view"))
         self.pg.click("[data-dc-keep]")
-        self.pg.click("text=Settings and privacy")
+        self.pg.click("text=Privacy")
         with self.pg.expect_download() as dl:
             self.pg.click("[data-dc-export]")
         self.assertIn("lifeos-documents-", dl.value.suggested_filename)

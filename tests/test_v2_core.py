@@ -54,7 +54,7 @@ class MigrationTest(PhoneBase):
         self.pg.wait_for_function("typeof items !== 'undefined' && backend && R2.migrated")
         self.assertEqual(self.pg.evaluate("items.size"), 5)
         self.pg.evaluate("view='now'; render(); 0")
-        self.assertIn("BINA DATE", self.pg.inner_text("#view"))  # unknown date stays visible on Home
+        self.assertIn("later", self.pg.inner_text("#view"))  # unknown date counted under "+N later" on Home
 
     def test_upgrade_banner_on_today(self):
         self.load_v1()

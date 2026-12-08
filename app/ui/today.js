@@ -1,24 +1,29 @@
-/* LifeOS v6 home "Yaad": one job, remind on time. Late → Is hafte → Baad mein → Bina date, ✓ per row, one Jarvis button. */
+/* LifeOS v8 home: Add a paper → Do next (one most urgent thing) → rest of this week (max 4) → "+N later". */
 (()=>{
 const css=`
 .td-sec{display:block}.td-list{display:grid;gap:8px;margin:8px 0 0}
-.td-row{display:flex;gap:10px;align-items:center;padding:12px 12px 12px 14px;border:1px solid var(--line);border-radius:18px;background:var(--card);min-width:0}
-.td-row.hot{border-color:var(--late);box-shadow:inset 3px 0 0 var(--late)}
-.td-main{flex:1;min-width:0;display:grid;gap:2px;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit}
-.td-main b{font:600 15px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.td-main small{color:var(--muted);font:12px var(--mono)}
-.td-ok{flex:none;width:40px;height:40px;border-radius:12px;background:var(--chip);font-size:18px}
+.td-row{display:flex;gap:10px;align-items:center;min-height:56px;padding:6px 8px 6px 14px;border:1px solid var(--line);border-radius:16px;background:var(--card);min-width:0;box-sizing:border-box}
+.td-row.hot,.td-next.hot{border-color:var(--late);box-shadow:inset 3px 0 0 var(--late)}
+.td-t{flex:1;min-width:0;font:600 15px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-row small{flex:none;color:var(--muted);font:12px var(--mono)}
+.td-ok{flex:none;width:44px;height:44px;border-radius:12px;background:var(--chip);font-size:18px}
+.td-next{display:grid;gap:4px;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--card)}
+.td-next b{font:700 19px var(--body);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.td-next small{color:var(--muted);font:13px var(--mono)}
+.td-next .go{margin-top:8px;padding:14px;font-size:16px}
 .td-empty{color:var(--muted);padding:6px 2px}
-.td-tag{margin:0 0 4px;color:var(--muted);font-size:14px}
 .td-late{color:var(--late)}
-.td-doc{width:100%;text-align:left;margin:8px 0 4px;padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:600 15px var(--body)}
-.td-ask{width:100%;margin-top:18px;padding:14px;border-radius:18px;border:1.5px solid var(--accent);background:none;color:var(--accent);font:700 16px var(--body)}`;
+.td-add{width:100%;margin:12px 0 4px;padding:18px;border-radius:20px;background:var(--accent);color:var(--accent-ink);font:700 17px var(--body);border:0}
+.td-more{margin-top:10px}
+body[data-view="docs"] #banners,body:not([data-view="now"]) .date{display:none}
+body:not([data-view="now"]) #title{font-size:24px}
+.sheet small{display:none}`;
 document.head.insertAdjacentHTML("beforeend",`<style>${css}</style>`);
 
 const ICON={task:"✅",recurring:"🔁",deadline:"⏳",case:"⚖️",job:"🔧"};
 const open=all=>all.filter(i=>!i.done&&!i.deleted_at);
 const when=(it,today)=>{const n=daysLeft(it,today);return n<0?`${-n} din late`:n===0?"Aaj":n===1?"Kal":n<=7?`${n} din mein`:fmt(it.due)};
 const fmt=d=>new Date(d+"T12:00").toLocaleDateString("en-IE",{day:"numeric",month:"short",year:d.slice(0,4)===R2.todayIso().slice(0,4)?undefined:"numeric"});
-const LATER_MAX=5;
 // Yaad (v6 home): one job, remind on time. Sections: Late → Is hafte → Baad mein (first 5) → Bina date.
 function sections(all,today){
   const v=open(all).map(R2.view).filter(r=>ICON[r.type]), byDue=(a,b)=>a.due.localeCompare(b.due);
@@ -31,22 +36,20 @@ function sub(r,today){
   const w=r.due?when(r,today):"Date nahi";
   return r.type==="recurring"?`${w} · repeat`:r.due&&daysLeft(r,today)>7&&windowOpen(r,today)?`${w} · abhi shuru karo`:w;
 }
-function row(r,today,hot){
-  const act=r.type==="case"?`<button class="td-ok" data-td-chased="${r.id}" aria-label="I chased ${esc(r.title)}">✓</button>`
-    :`<button class="td-ok" data-td-done="${r.id}" aria-label="Done: ${esc(r.title)}">✓</button>`;
-  return `<div class="td-row${hot?" hot":""}"><div class="td-main"><b>${esc(r.title)}</b><small>${esc(sub(r,today))}</small></div>${act}</div>`;
-}
+const act=(r,big)=>r.type==="case"?`<button class="${big?"go":"td-ok"}" data-td-chased="${r.id}" aria-label="I chased ${esc(r.title)}">${big?"Chased":"✓"}</button>`
+  :`<button class="${big?"go":"td-ok"}" data-td-done="${r.id}" aria-label="Done: ${esc(r.title)}">${big?"Done":"✓"}</button>`;
+const hot=(r,today)=>r.due&&daysLeft(r,today)<0?" hot":"";
+function row(r,today){return `<div class="td-row${hot(r,today)}"><span class="td-t">${esc(r.title)}</span><small>${esc(r.due?when(r,today):"")}</small>${act(r)}</div>`}
+// Home (v8): Add a paper → Do next (the one most urgent thing) → the rest of this week (max 4) → "+N later".
 function render2(all,today){
-  const S=sections(all,today), part=(h,rows,hot,more)=>rows.length?`<section class="td-sec"><h2${hot?' class="td-late"':""}>${h}</h2><div class="td-list">${rows.map(r=>row(r,today,hot)).join("")}</div>${more||""}</section>`:"";
-  const extra=S.later.length-LATER_MAX;
-  const up=!R2.migrated&&items.size?`<button class="go" style="width:100%;padding:12px;margin-bottom:12px" data-v="migrate">⬆️ Upgrade to v4: records sort ho jayenge (1 min)</button>`:"";
-  const empty=!S.late.length&&!S.week.length&&!S.later.length&&!S.nodate.length;
-  return `${up}${empty?`<p class="td-tag">Likh do, time pe yaad dilaunga. Jaise: "car tax 15 dec"</p>`:""}
-    ${EXTRA_VIEWS.docs?`<button class="td-doc" data-v="docs">📄 Explain a bill, payslip or letter ›</button>`:""}
-    ${empty?`<p class="td-empty">Abhi kuch yaad nahi dilana 🌿</p>`:""}
-    ${part("Late",S.late,true)}${part("Is hafte",S.week)}
-    ${part("Baad mein",S.later.slice(0,LATER_MAX),false,extra>0?`<button class="linkbtn" data-v="all">+${extra} aur ›</button>`:"")}${part("Bina date",S.nodate)}
-    ${empty?"":`<button class="td-ask" data-askclaude="Meri list dekho. Kya pehle karun, aur kya bhool raha hoon?">Jarvis se help lo ↗</button>`}`;
+  const S=sections(all,today), urgent=[...S.late,...S.week], next=urgent[0], rest=urgent.slice(1,5);
+  const more=urgent.length-1-rest.length+S.later.length+S.nodate.length;
+  const up=!R2.migrated&&items.size?`<button class="go" style="width:100%;padding:12px;margin-bottom:12px" data-v="migrate">Upgrade to v4: records sort ho jayenge (1 min)</button>`:"";
+  return `${up}${EXTRA_VIEWS.docs?`<button class="td-add" data-v="docs">Add a paper</button>`:""}
+    ${next?`<section class="td-sec"><h2${hot(next,today)?' class="td-late"':""}>Do next</h2><div class="td-next${hot(next,today)}"><b>${esc(next.title)}</b><small>${esc(sub(next,today))}</small>${act(next,true)}</div></section>`
+      :`<p class="td-empty">Is hafte kuch nahi 🌿</p>`}
+    ${rest.length?`<section class="td-sec"><h2>This week</h2><div class="td-list">${rest.map(r=>row(r,today)).join("")}</div></section>`:""}
+    ${more>0?`<button class="linkbtn td-more" data-v="all">+${more} later ›</button>`:""}`;
 }
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("button");if(!b)return;
   if(b.dataset.tdDone){await complete(+b.dataset.tdDone);return}
