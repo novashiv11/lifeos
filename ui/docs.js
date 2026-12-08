@@ -9,7 +9,8 @@ const css=`
 .dc-in{display:flex;gap:8px;flex-wrap:wrap}
 .dc-in label{flex:1;min-width:130px;text-align:center;padding:14px;border-radius:16px;cursor:pointer;font:600 15px var(--body)}
 .dc-sub{color:var(--muted);font-size:13px;margin:0}
-.dc-sum p{margin:0;font-size:15px}
+.dc-verdict{margin:0;font:700 18px var(--body)}
+.dc details{display:grid;gap:8px}
 .dc-li{display:grid;gap:4px;padding:10px 12px;border-radius:14px;background:var(--chip);font-size:14px;overflow-wrap:anywhere}
 .dc-li small{color:var(--muted);font:12px var(--mono)}
 .dc-high{box-shadow:inset 3px 0 0 var(--late)}.dc-medium{box-shadow:inset 3px 0 0 var(--warn)}
@@ -86,27 +87,26 @@ const FACT_LABEL={payDate:"Pay date",frequency:"Paid",gross:"Gross",net:"Take-ho
 function factLines(f){return Object.entries(f).filter(([k,v])=>FACT_LABEL[k]&&v!=null&&!(Array.isArray(v)&&!v.length)).map(([k,v])=>
   `<div>${FACT_LABEL[k]}: <b>${esc(typeof v==="number"?eur(v):Array.isArray(v)?v.map(day).join(", "):String(v))}</b></div>`).join("")+
   Object.entries(f.variable||{}).map(([k,v])=>`<div>${esc(k)}: <b>${eur(v)}</b></div>`).join("")}
+// Card (v8): title, one bold verdict, one line, the actions, ONE button. Reasons, facts and the read text sit under "Details".
 function cardHtml(d,fresh){const c=d.card;
-  return `<div class="dc-card"><h3>${esc(c.title)}</h3><div class="dc-sum">${c.summary.map(s=>`<p>${esc(s)}</p>`).join("")}</div>
-    ${c.problems.length?`<b>Problems found</b>${c.problems.map(p=>`<div class="dc-li dc-${p.confidence}">${esc(p.text)}<small>${p.confidence}</small></div>`).join("")}`:""}
-    ${c.actions.length?`<b>What to do</b>${c.actions.map(a=>`<div class="dc-li">${esc(a.text)}<small>by ${day(a.due)}</small></div>`).join("")}`:""}
-    <details><summary>Key facts</summary><div class="dc-facts">${factLines(c.facts)}</div></details>
-    <details><summary>What was read</summary><pre>${esc(d.text.slice(0,4000))}</pre></details>
-    ${fresh?`<button class="go" style="padding:14px" data-dc-keep>${c.actions.length?`Save + ${c.actions.length} reminder${c.actions.length>1?"s":""}`:"Save"}</button>
-      <button class="linkbtn" data-dc-drop>Don't save</button>`:`<button class="linkbtn" data-dc-close>Close</button>`}</div>`}
+  return `<div class="dc-card"><h3>${esc(c.title)}</h3><p class="dc-verdict">${esc(c.summary[2])}</p><p class="dc-sub">${esc(c.summary[1])}</p>
+    ${c.actions.map(a=>`<div class="dc-li">${esc(a.text)}<small>by ${day(a.due)}</small></div>`).join("")}
+    ${fresh?`<button class="go" style="padding:16px;font-size:16px" data-dc-keep>${c.actions.length?"Remind me":"Save"}</button>`:""}
+    <details><summary>Details</summary>${c.problems.map(p=>`<div class="dc-li dc-${p.confidence}">${esc(p.text)}</div>`).join("")}
+      <div class="dc-facts">${factLines(c.facts)}</div><pre>${esc(d.text.slice(0,4000))}</pre></details>
+    ${fresh?`<button class="linkbtn" data-dc-drop>Don't save</button>`:`<button class="linkbtn" data-dc-close>Close</button>`}</div>`}
 function render3(){
   if(!S.loaded){load().then(()=>{render();if(sharedAtLoad)sharedFile()});return `<p class="dc-sub">Opening…</p>`}
   const open=S.open!=null&&S.docs.find(d=>d.id===S.open);
   return `<div class="dc">
     ${S.busy?`<div class="dc-busy">${esc(S.busy)}</div>`:""}
-    ${S.current?cardHtml(S.current,true):open?cardHtml(open,false):`<div class="dc-card"><h3>📄 Explain a document</h3>
-      <p class="dc-sub">Bill, payslip, letter or policy. I'll say what it is, what looks wrong and what to do by when.</p>
+    ${S.current?cardHtml(S.current,true):open?cardHtml(open,false):`<div class="dc-card"><h3>Add a paper</h3><p class="dc-sub">Bill, payslip or letter.</p>
       <div class="dc-in"><label class="go">Choose file<input type="file" id="dcFile" accept=".pdf,image/*,.csv,.xlsx,.txt,text/plain,application/pdf" hidden></label>
-        <label class="linkbtn" style="background:var(--chip)">📷 Scan<input type="file" id="dcCam" accept="image/*" capture="environment" hidden></label></div>
-      <details><summary>Paste text instead</summary><textarea id="dcText" aria-label="Document text" placeholder="Paste the text of the document"></textarea>
+        <label class="linkbtn" style="background:var(--chip)">Scan<input type="file" id="dcCam" accept="image/*" capture="environment" hidden></label></div>
+      <details><summary>Paste text</summary><textarea id="dcText" aria-label="Document text" placeholder="Paste the text of the document"></textarea>
         <button class="go" style="padding:12px;margin-top:8px" data-dc-paste>Explain</button></details></div>`}
-    ${S.docs.length&&!S.current&&!open?`<b>Saved</b>${S.docs.slice(0,10).map(d=>`<button class="dc-row" data-dc-open="${d.id}"><span>${esc(d.card.title)}</span><small>${day(d.added)} ›</small></button>`).join("")}`:""}
-    ${S.current||open?"":`<details${S.sure?" open":""}><summary>Settings and privacy</summary><div class="dc-card">
+    ${S.docs.length&&!S.current&&!open?`<h2>Saved</h2>${S.docs.slice(0,10).map(d=>`<button class="dc-row" data-dc-open="${d.id}"><span>${esc(d.card.title)}</span><small>${day(d.added)} ›</small></button>`).join("")}`:""}
+    ${S.current||open?"":`<details${S.sure?" open":""}><summary>Privacy</summary><div class="dc-card">
       <p class="dc-sub">Stored encrypted on this phone. Nothing is sent anywhere.</p>
       <label class="dc-sub">Owed on every payslip (comma separated)<input id="dcExpect" value="${esc(S.expect.join(", "))}" placeholder="e.g. on-call, overtime"></label>
       <button class="linkbtn" data-dc-expect>Save</button>
@@ -127,5 +127,5 @@ document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.c
 });
 
 window.EXTRA_VIEWS=window.EXTRA_VIEWS||{};
-EXTRA_VIEWS.docs={title:"Documents",render:render3,mount(){},menu:{icon:"📄",title:"Documents",sub:"Explain a bill, payslip or letter"},_test:{S,load,save,explainText,keep}};
+EXTRA_VIEWS.docs={title:"Papers",render:render3,mount(){},menu:{icon:"📄",title:"Papers",sub:""},_test:{S,load,save,explainText,keep}};
 })();
