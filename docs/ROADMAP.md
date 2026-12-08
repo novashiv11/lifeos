@@ -5,7 +5,9 @@ Plan of record: this file (2026-11-27). `docs/MASTER_PLAN.md` is the old app pla
 ## Now: House Brain (2026-12-07), see `docs/HOUSE_BRAIN.md`
 - [x] Phase 1: documents + payslip checker (v7.0)
 - [ ] Founder: run one real payslip through Documents on his phone
-- [ ] Phase 2 gaps, then Phase 3 autopilot + weekly digest
+- [x] Home v8 (Add a paper → Do next → this week)
+- [x] Phase 3: house setup, Can wait, weekly admin-hour digest (v8.1)
+- [ ] Phase 2 gaps (spike alert, house-setup tag), then Phase 4 energy + insurance checkers
 
 ## Before: offload via Jarvis (2026-11-27)
 Review (product + critic + research): 34 sessions, ~7 home redesigns, no real use. Build only what he repeats.

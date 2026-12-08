@@ -25,11 +25,15 @@ const open=all=>all.filter(i=>!i.done&&!i.deleted_at);
 const when=(it,today)=>{const n=daysLeft(it,today);return n<0?`${-n} din late`:n===0?"Aaj":n===1?"Kal":n<=7?`${n} din mein`:fmt(it.due)};
 const fmt=d=>new Date(d+"T12:00").toLocaleDateString("en-IE",{day:"numeric",month:"short",year:d.slice(0,4)===R2.todayIso().slice(0,4)?undefined:"numeric"});
 // Yaad (v6 home): one job, remind on time. Sections: Late → Is hafte → Baad mein (first 5) → Bina date.
+// Weekly "admin hour" (settings.adminDay, 0=Sun … 6=Sat, default Saturday). "Can wait" hides an item until then.
+const adminDay=()=>{const t=new Date(R2.todayIso()+"T12:00"),want=settings.adminDay??6;return R2.addDays(R2.todayIso(),(want-t.getDay()+7)%7||7)};
+window.LIFEOS_ADMIN_DAY=adminDay;
+const waiting=r=>r.snooze_until&&r.snooze_until>R2.todayIso();
 function sections(all,today){
-  const v=open(all).map(R2.view).filter(r=>ICON[r.type]), byDue=(a,b)=>a.due.localeCompare(b.due);
+  const all2=open(all).map(R2.view).filter(r=>ICON[r.type]), v=all2.filter(r=>!waiting(r)), byDue=(a,b)=>a.due.localeCompare(b.due);
   const dated=v.filter(r=>r.due).sort(byDue), n=r=>daysLeft(r,today);
   return {late:dated.filter(r=>n(r)<0||(r.type==="case"&&n(r)===0)), week:dated.filter(r=>n(r)>=0&&n(r)<=7&&!(r.type==="case"&&n(r)===0)),
-    later:dated.filter(r=>n(r)>7), nodate:v.filter(r=>!r.due)};
+    later:dated.filter(r=>n(r)>7), nodate:v.filter(r=>!r.due), waiting:all2.filter(waiting)};
 }
 function sub(r,today){
   if(r.type==="case"&&r.waiting_on==="them"&&daysLeft(r,today)<=0)return `${r.seller||"Unka"} reply nahi aaya · ✓ jab chase karo`;
@@ -43,16 +47,18 @@ function row(r,today){return `<div class="td-row${hot(r,today)}"><span class="td
 // Home (v8): Add a paper → Do next (the one most urgent thing) → the rest of this week (max 4) → "+N later".
 function render2(all,today){
   const S=sections(all,today), urgent=[...S.late,...S.week], next=urgent[0], rest=urgent.slice(1,5);
-  const more=urgent.length-1-rest.length+S.later.length+S.nodate.length;
+  const more=urgent.length-1-rest.length+S.later.length+S.nodate.length+S.waiting.length;
   const up=!R2.migrated&&items.size?`<button class="go" style="width:100%;padding:12px;margin-bottom:12px" data-v="migrate">Upgrade to v4: records sort ho jayenge (1 min)</button>`:"";
   return `${up}${EXTRA_VIEWS.docs?`<button class="td-add" data-v="docs">Add a paper</button>`:""}
-    ${next?`<section class="td-sec"><h2${hot(next,today)?' class="td-late"':""}>Do next</h2><div class="td-next${hot(next,today)}"><b>${esc(next.title)}</b><small>${esc(sub(next,today))}</small>${act(next,true)}</div></section>`
+    ${EXTRA_VIEWS.setup&&!settings.setupDone?`<button class="linkbtn td-more" data-v="setup">Set up house reminders (2 min) ›</button>`:""}
+    ${next?`<section class="td-sec"><h2${hot(next,today)?' class="td-late"':""}>Do next</h2><div class="td-next${hot(next,today)}"><b>${esc(next.title)}</b><small>${esc(sub(next,today))}</small>${act(next,true)}<button class="linkbtn" data-td-wait="${next.id}">Can wait</button></div></section>`
       :`<p class="td-empty">Is hafte kuch nahi 🌿</p>`}
     ${rest.length?`<section class="td-sec"><h2>This week</h2><div class="td-list">${rest.map(r=>row(r,today)).join("")}</div></section>`:""}
     ${more>0?`<button class="linkbtn td-more" data-v="all">+${more} later ›</button>`:""}`;
 }
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("button");if(!b)return;
   if(b.dataset.tdDone){await complete(+b.dataset.tdDone);return}
+  if(b.dataset.tdWait){const d=adminDay();await R2.update(+b.dataset.tdWait,{snooze_until:d},`Can wait ✓ · back on ${new Date(d+"T12:00").toLocaleDateString("en-IE",{weekday:"short",day:"numeric",month:"short"})}`);return}
   if(b.dataset.tdChased){const c=items.get(+b.dataset.tdChased);if(!c)return;const d=R2.addWorkingDays(todayDate(),5),nd=iso(d);
     await R2.update(c.id,{timeline:[...(c.timeline||[]),{at:R2.todayIso(),channel:"chase",by:"me",i_said:"Chased"}],waiting_on:"them",next_action:"Chase if no reply",next_action_date:nd},`Chased ✓ · next ${nd}`);return}
 });

@@ -94,3 +94,9 @@ Older entries were removed (privacy); see git history of Project-1 if ever neede
 - `docs-core.js`: classify (payslip / energy / insurance / revenue), payslip recompute (PAYE, USC, PRSI; 2026 + 2027 config), flags with confidence, actions with due dates; letters: amount + upcoming dates → actions 3 days before.
 - `docs.js`: Documents screen (file, 📷 scan, paste, Android share sheet via sw.js POST /share), PDF text (vendored pdf.js), OCR (tesseract.js on demand), encrypted store, Save → reminders, export / delete all. Home gets one "📄 Explain a bill, payslip or letter" button.
 - Founder's exact payslip numbers checked locally only (not in the public repo); repo tests use made-up figures. OCR verified with a local copy of the CDN files.
+
+## Session 37 (2026-12-08): home v8 + phase 3 admin hour (v8.1)
+- Founder: "random crap, too much text". Product + mobile-UX agents → home v8: Add a paper → Do next (one item, big Done) → 4 more this week (one-line rows) → "+N later". Paper card: one bold verdict, actions, one "Remind me"; reasons under Details.
+- Phase 3: `setup.js` 2-minute house setup (LPT 2 Dec / 11 Jan, boiler, insurance, energy end, PRSI dental+eye, GP, pet meds off by default; unknown dates stay empty, never guessed) + admin-hour day (default Sat).
+- "Can wait" on Do next → `snooze_until` = next admin day; no daily nag while waiting; weekly `digest` notification with max 5 things.
+- Bug caught by test: setup inputs were wiped by re-renders → typed values kept in memory.

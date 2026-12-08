@@ -50,6 +50,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
 // Same rule as pwa.js nudgeLines(): keep both in sync.
 const nudgeLines = (nudges, t) => [
+  ...nudges.filter(n => n.kind === "digest" && n.date === t).map(n => n.text),
   ...nudges.filter(n => n.kind === "window" && n.date === t).map(n => "Start now: " + n.text),
   ...nudges.filter(n => n.kind === "due" && n.date === t).map(n => "Today: " + n.text),
   ...nudges.filter(n => n.kind === "due" && n.date < t).map(n => "Overdue: " + n.text)];
