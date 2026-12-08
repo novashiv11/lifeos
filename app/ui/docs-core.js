@@ -243,10 +243,39 @@ function checkInsurance(text,opts={}){
       verdict(bad,"Cover looks complete. Nothing wrong.")],
     problems,actions,facts:{premium,excess,renewal:renewal?renewal.iso:null,helpline,ncd:ncd?`${ncd.years?ncd.years+" years, ":""}${ncd.protected?"protected":"not protected"}`:null,sections}}}
 
+/* ---------- Local Property Tax 2026–2030 (valuation date 1 Nov 2025) ---------- */
+// Band 1 to €240k = €95, band 2 to €315k = €235, then €105k bands: 0.0906% of the mid-point up to €1.26m,
+// plus 0.25% of the part of the mid-point above €1.26m (bands 12–19, to €2.1m). Councils move it ±15%.
+const LPT={from:2026,to:2030,laf:0.15};
+function lptBand(v){if(v<=240000)return 1;if(v<=315000)return 2;const b=3+Math.floor((v-315000.01)/105000);return b>19?null:b}
+function lptBasic(b){if(b===1)return 95;if(b===2)return 235;if(!b||b>19)return null;
+  const mid=315000+(b-3)*105000+52500;return Math.round(Math.min(mid,1260000)*0.000906+Math.max(0,mid-1260000)*0.0025)}
+function checkLPT(text,opts={}){
+  const c=checkLetter(text,"revenue",opts), L=linesOf(text), problems=c.problems.filter(p=>!/amount due/.test(p.text));
+  const bm=/\bband\s*(\d{1,2})\b/i.exec(text), band=bm?+bm[1]:null;
+  const vl=L.find(l=>/valuation|market value|declared|value of (the|your) property/i.test(l)&&!/\bband\b/i.test(l)&&(lastMoney(l)||0)>=10000);
+  const value=vl?lastMoney(vl):null;
+  const ll=L.find(l=>/liability|lpt (due|payable|charge|amount)|amount (due|payable)|annual (charge|lpt)|charge for 20\d\d|total (due|payable)/i.test(l)&&(lastMoney(l)||0)>0&&lastMoney(l)<20000);
+  const charge=ll?lastMoney(ll):null, year=+((/\b(20[2-3]\d)\b/.exec(text.replace(/1 nov(ember)? 2025/ig,""))||[])[1]||0)||null;
+  const useBand=band||(value?lptBand(value):null), basic=lptBasic(useBand);
+  if(band&&value&&lptBand(value)!==band)problems.push({text:`A value of ${eur(value)} is band ${lptBand(value)}, the letter says band ${band}.`,confidence:"high",quote:vl});
+  let laf=null;
+  if(basic&&charge!=null){const lo=round2(basic*(1-LPT.laf)),hi=round2(basic*(1+LPT.laf));
+    if(charge<lo-1||charge>hi+1){problems.push({text:`LPT ${eur(charge)} doesn't fit band ${useBand} (${eur(lo)}–${eur(hi)} with the council's ±15%).`,confidence:"high",quote:ll});
+      c.actions.push({text:"Ask Revenue to check the LPT charge (myAccount → LPT)",due:addDays(opts.today||iso(new Date()),7)})}
+    else laf=Math.round((charge/basic-1)*100)}
+  if(!useBand)problems.push({text:"Couldn't read the band or the value, so the charge wasn't rechecked.",confidence:"low"});
+  if(year&&(year<LPT.from||year>LPT.to))problems.push({text:`Band table covers ${LPT.from}–${LPT.to}; this letter is for ${year}.`,confidence:"low"});
+  const bad=problems.filter(x=>x.confidence!=="low");
+  return {type:"lpt",title:`Local Property Tax${year?` ${year}`:""}`,
+    summary:["Local Property Tax.",[charge!=null?`${eur(charge)} a year`:null,useBand?`band ${useBand}`:null,laf?`council ${laf>0?"+":""}${laf}%`:null,c.facts.dates.length?`next date ${nice(c.facts.dates[0])}`:null].filter(Boolean).join(" · ")+".",
+      verdict(bad,basic&&charge!=null?"Charge matches your band. Nothing wrong.":"Dates read; charge not rechecked.")],
+    problems,actions:c.actions,facts:{band:useBand,value,amount:charge,basic,laf:laf==null?null:`${laf>0?"+":""}${laf}%`,dates:c.facts.dates}}}
+
 function explain(text,opts={}){
   const type=opts.type||classify(text);
-  return type==="payslip"?checkPayslip(text,opts):type==="energy"?checkEnergy(text,opts):type==="insurance"?checkInsurance(text,opts):checkLetter(text,type,opts)}
+  return type==="payslip"?checkPayslip(text,opts):type==="energy"?checkEnergy(text,opts):type==="insurance"?checkInsurance(text,opts):type==="revenue"&&/local property tax|\blpt\b/i.test(text)?checkLPT(text,opts):checkLetter(text,type,opts)}
 
-const API={TAX,PERIODS,classify,parsePayslip,recompute,checkPayslip,checkLetter,checkEnergy,parseEnergy,checkInsurance,explain,datesIn,money,round2};
+const API={TAX,PERIODS,classify,parsePayslip,recompute,checkPayslip,checkLetter,checkEnergy,parseEnergy,checkInsurance,checkLPT,lptBand,lptBasic,explain,datesIn,money,round2};
 root.DocsCore=API; if(typeof module!=="undefined")module.exports=API;
 })(typeof window!=="undefined"?window:globalThis);

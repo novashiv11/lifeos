@@ -12,6 +12,10 @@
 | 3 | Autopilot: reminders from documents + onboarding checklist (boiler, LPT 2 Dec / 11 Jan, insurance, energy contract end, PRSI Treatment Benefit yearly, pet meds monthly, health checks, dispute follow-ups); weekly "admin hour" digest (max 5); "can wait" snooze | **Done** (v8.1): setup checklist, "Can wait" (`snooze_until`), weekly digest nudge. Reminders from papers: done in phase 1 |
 | 4 | Energy bill checker (units × rates + standing charge − discount + VAT 9%, cost/day, kWh/day vs history, contract end, price jumps) and home insurance (sections, excesses, NCD protected, helpline, clause quotes for questions) | **Done** (v8.3): `checkEnergy` / `checkInsurance` in `docs-core.js`; each flag quotes the line it came from |
 
+## LPT checker (v8.4)
+- `checkLPT` in `docs-core.js` for Revenue letters that mention Local Property Tax. 2026–2030 table (value on 1 Nov 2025): band 1 to €240k = €95, band 2 to €315k = €235, then €105k bands at 0.0906% of the mid-point (bands 3–5 = €333 / €428 / €523, checked against Revenue's table), plus 0.25% of the mid-point above €1.26m for bands 12–19 (formula, not checked line by line). Over €2.1m: not rechecked.
+- Flags: charge outside basic ±15% (council adjustment), declared value in a different band. Shows the council adjustment it implies.
+
 ## Payslip checker (phase 1)
 - Yearly config `TAX` in `app/ui/docs-core.js`: 2026 band €44,000, credits €2,000 + €2,000, USC 0.5% to €12,012 / 2% to €28,700 / 3% to €70,044 / 8%, PRSI 4.2% then 4.35% from 1 Oct 2026; 2027 band €46,500, credits €2,125 + €2,125, USC 2% band to €30,300, PRSI 4.5% from 1 Oct 2027. Add a year = add one entry.
 - Per-period (non-cumulative) recompute; payroll uses cumulative maths, equal while pay is steady, so small PAYE gaps (< €25) are "medium" confidence. Pension contributions reduce PAYE-taxable pay. PRSI credit for €352–€424/week applied.

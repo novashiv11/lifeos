@@ -107,3 +107,6 @@ Older entries were removed (privacy); see git history of Project-1 if ever neede
 - `money.js`: spike cards on top, "House setup" tick in drill-down, ₹ toggle (rate from settings, data stays €).
 - Phase 4 (v8.3): energy bill recompute (units × rate + standing + PSO − discount, 9% VAT; >€2 gap flagged), kWh/day and unit rate vs last bill, estimated reading → "send a reading", contract end → compare 14 days before, no pay reminder on direct debit.
 - Home insurance: covered / not covered per section, excess ≥€500, unprotected no-claims, premium +10% vs last year, renewal → 2 quotes 21 days before, claims line. Flags quote the source line.
+
+## Session 39 (2026-12-08): LPT checker (v8.4)
+- Last checker from the spec. Revenue LPT letters: band 2026–2030 table, charge must sit in basic ±15%, value vs band, council % shown; dates → actions as before. Sources: Revenue valuation bands page + technical paper (via search; site fetch blocked).
