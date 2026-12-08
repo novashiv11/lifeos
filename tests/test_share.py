@@ -24,7 +24,7 @@ class ShareAndShortcutTest(PhoneBase):
 
     def test_text_share_via_post_still_prefills_capture(self):
         """Since files can be shared, the share target is POST; the service worker turns a text share back into GET params."""
-        self.pg.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.controller", timeout=15000)
+        self.wait_sw()
         self.pg.evaluate("""(() => { const f = document.createElement('form'); f.method = 'POST'; f.action = 'share';
           f.enctype = 'multipart/form-data'; for (const [k, v] of [['title', 'Parcel'], ['text', 'DPD parcel arrives tomorrow']]) {
           const i = document.createElement('input'); i.name = k; i.value = v; f.append(i); } document.body.append(f); f.submit(); })()""")

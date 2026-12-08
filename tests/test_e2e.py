@@ -117,6 +117,20 @@ class PhoneBase(unittest.TestCase):
             self.pg.click("#moretools")
         self.pg.click(target)
 
+    def wait_sw(self):
+        """Wait until the service worker controls the page (slow on CI: reload once if needed)."""
+        self.pg.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true)", timeout=60000)
+        for _ in range(3):
+            if self.pg.evaluate("!!navigator.serviceWorker.controller"):
+                return
+            self.pg.reload()
+            try:
+                self.pg.wait_for_function("!!navigator.serviceWorker.controller", timeout=20000)
+                return
+            except Exception:
+                pass
+        self.fail("service worker never took control")
+
     def add(self, *texts):
         for t in texts:
             self.pg.fill("#q", t)
