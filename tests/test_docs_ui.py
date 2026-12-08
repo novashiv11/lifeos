@@ -70,7 +70,7 @@ class DocsUITest(PhoneBase):
         self.pg.wait_for_function("document.body.dataset.view === 'money'")
 
     def test_share_sheet_file_lands_in_documents(self):
-        self.pg.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.controller", timeout=15000)
+        self.wait_sw()
         self.pg.evaluate(f"""(() => {{ const f = document.createElement('form'); f.method = 'POST'; f.action = 'share';
           f.enctype = 'multipart/form-data'; const i = document.createElement('input'); i.type = 'file'; i.name = 'file';
           const dt = new DataTransfer(); dt.items.add(new File([{slip()!r}], 'slip.txt', {{type: 'text/plain'}}));
