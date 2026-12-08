@@ -205,16 +205,17 @@ const spendOf=t=>-t.amountEur; // refunds are negative spend
 function needShare(t,settings){const s=(settings.needShare||{})[merchantKey(t.desc)];
   return s!=null?s:(catDef(settings,t.category).essential?1:0)}
 function monthTotals(txns,month,settings){
-  const r={month,income:0,spend:0,save:0,internal:0,essential:0,flexible:0,byCat:{},byGroup:{},count:0,pending:0};
+  const r={month,income:0,spend:0,save:0,internal:0,setup:0,essential:0,flexible:0,byCat:{},byGroup:{},count:0,pending:0};
   for(const t of txns){if(monthKey(t.date)!==month)continue;
     if(t.state==="pending"){r.pending+=t.kind==="SPEND"?spendOf(t):0;continue}
     r.count++;
     if(t.kind==="INCOME")r.income+=t.amountEur;
     else if(t.kind==="SAVE")r.save+=-t.amountEur;
     else if(t.kind==="INTERNAL")r.internal+=t.amountEur;
+    else if(t.tag==="setup")r.setup+=spendOf(t); // one-off house-setup buys: shown apart, never in spending or averages
     else{const s=spendOf(t),g=catDef(settings,t.category).group,ns=needShare(t,settings);
       r.spend+=s;r.byCat[t.category]=(r.byCat[t.category]||0)+s;r.byGroup[g]=(r.byGroup[g]||0)+s;r.essential+=s*ns;r.flexible+=s*(1-ns)}}
-  for(const k of ["income","spend","save","internal","essential","flexible","pending"])r[k]=round2(r[k]);
+  for(const k of ["income","spend","save","internal","setup","essential","flexible","pending"])r[k]=round2(r[k]);
   for(const o of [r.byCat,r.byGroup])for(const k in o)o[k]=round2(o[k]);
   return r;
 }
@@ -235,14 +236,14 @@ function dashboard(txns,settings,todayIso){
   const last12=prevMonths(month,12).map(mm=>monthTotals(txns,mm,settings)), inc12=last12.reduce((a,x)=>a+x.income,0)+cur.income, sav12=last12.reduce((a,x)=>a+x.save,0)+cur.save;
   return {month,day:d,daysInMonth:dim,cur,avgSpend,avgIncome,projected,overIncome:incomeRef>0&&projected>incomeRef,incomeRef:round2(incomeRef),
     savingsRate:cur.income>0?round2(cur.save/cur.income*100):null,savingsRate12:inc12>0?round2(sav12/inc12*100):null,
-    tie:tieOut(txns,month,settings),changes:whatChanged(txns,month,settings)};
+    tie:tieOut(txns,month,settings),changes:whatChanged(txns,month,settings),spikes:weeklySpikes(txns,todayIso)};
 }
 // net pay − spending − saved = left. Actual = what really moved in the accounts this month (all completed rows).
 // The gap is money that moved but isn't income/spend/saving: usually an own-account transfer whose other side isn't imported.
 function tieOut(txns,month,settings){
-  const t=monthTotals(txns,month,settings), left=round2(t.income-t.spend-t.save);
+  const t=monthTotals(txns,month,settings), left=round2(t.income-t.spend-t.setup-t.save);
   const rows=done(txns).filter(x=>monthKey(x.date)===month), actual=round2(rows.reduce((a,x)=>a+x.amountEur,0));
-  return {income:t.income,spend:t.spend,save:t.save,left,actual,gap:round2(actual-left),gapRows:rows.filter(x=>x.kind==="INTERNAL").map(x=>x.id)};
+  return {income:t.income,spend:t.spend,setup:t.setup,save:t.save,left,actual,gap:round2(actual-left),gapRows:rows.filter(x=>x.kind==="INTERNAL").map(x=>x.id)};
 }
 function whatChanged(txns,month,settings,n=3){
   const cur=monthTotals(txns,month,settings).byCat, prev=prevMonths(month,3).map(m=>monthTotals(txns,m,settings).byCat);
@@ -252,6 +253,17 @@ function whatChanged(txns,month,settings,n=3){
   return [...cats].map(c=>{const avg=round2(prev.reduce((a,p)=>a+(p[c]||0),0)/k);return {category:c,now:round2(cur[c]||0),avg,delta:round2((cur[c]||0)-avg)}})
     .filter(x=>x.delta>0.5).sort((a,b)=>b.delta-a.delta).slice(0,n);
 }
+// Weekly spike: a merchant's spend in the last 7 days vs its usual week (the 12 weeks before). Needs €50+ and 2× usual + €20;
+// a merchant with no history only counts from €200. House-setup buys are left out.
+function weeklySpikes(txns,todayIso,n=2){
+  const day=(s,k)=>{const d=new Date(s+"T12:00");d.setDate(d.getDate()+k);return d.toISOString().slice(0,10)};
+  const from=day(todayIso,-6), histFrom=day(todayIso,-90), by={};
+  for(const t of done(txns)){if(t.kind!=="SPEND"||t.tag==="setup"||t.date>todayIso||t.date<histFrom)continue;
+    const m=merchantKey(t.desc), o=by[m]||(by[m]={now:0,hist:0});if(t.date>=from)o.now+=spendOf(t);else o.hist+=spendOf(t)}
+  return Object.entries(by).map(([merchant,o])=>({merchant,now:round2(o.now),usual:round2(o.hist/12)}))
+    .filter(x=>x.now>=50&&(x.usual>0?x.now>=2*x.usual+20:x.now>=200)).sort((a,b)=>(b.now-b.usual)-(a.now-a.usual)).slice(0,n);
+}
+function setTag(db,id,tag){const t=db.txns.find(x=>x.id===id);if(t){if(tag)t.tag=tag;else delete t.tag}}
 function monthlySeries(txns,settings,months){return months.map(m=>monthTotals(txns,m,settings))}
 function categoryTrend(txns,settings,category,months){return months.map(m=>({month:m,value:monthTotals(txns,m,settings).byCat[category]||0}))}
 function merchantStats(txns,todayIso,limit=15){
@@ -266,7 +278,7 @@ function merchantStats(txns,todayIso,limit=15){
 function filterTxns(txns,f,settings){
   return txns.filter(t=>(!f.month||monthKey(t.date)===f.month)&&(!f.kind||t.kind===f.kind)&&(!f.category||t.category===f.category)&&
     (!f.group||(t.kind==="SPEND"&&catDef(settings,t.category).group===f.group))&&(!f.merchant||merchantKey(t.desc)===f.merchant)&&
-    (!f.ids||f.ids.includes(t.id))&&(f.pending?t.state==="pending":t.state!=="pending"))
+    (!f.ids||f.ids.includes(t.id))&&(!f.tag||t.tag===f.tag)&&(f.pending?t.state==="pending":t.state!=="pending"))
     .sort((a,b)=>b.date.localeCompare(a.date));
 }
 function toCSV(txns){const cols=["date","account","desc","amountEur","currency","kind","category","state","note"];
@@ -275,6 +287,6 @@ function toCSV(txns){const cols=["date","account","desc","amountEur","currency",
 
 const API={CATEGORIES,GROUPS,FIXED,RULES,parseCSV,parseRevolut,parseBank,normalizeDate,num,merchantKey,defaultSettings,catDef,guessCategory,
   classify,withIds,merge,linkRefunds,recategorise,setKind,monthTotals,monthsWithData,prevMonths,average,dashboard,tieOut,whatChanged,
-  monthlySeries,categoryTrend,merchantStats,filterTxns,toCSV,needShare,monthKey,round2};
+  monthlySeries,categoryTrend,merchantStats,filterTxns,toCSV,needShare,monthKey,round2,weeklySpikes,setTag};
 root.MoneyCore=API; if(typeof module!=="undefined")module.exports=API;
 })(typeof window!=="undefined"?window:globalThis);
