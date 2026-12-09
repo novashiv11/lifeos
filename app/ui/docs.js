@@ -13,6 +13,7 @@ const css=`
 .dc details{display:grid;gap:8px}
 .dc-li{display:grid;gap:4px;padding:10px 12px;border-radius:14px;background:var(--chip);font-size:14px;overflow-wrap:anywhere}
 .dc-li small{color:var(--muted);font:12px var(--mono)}
+.dc-li small a{color:var(--accent,inherit);text-decoration:none}
 .dc-li q{color:var(--muted);font-size:12px;font-style:italic}
 .dc-high{box-shadow:inset 3px 0 0 var(--late)}.dc-medium{box-shadow:inset 3px 0 0 var(--warn)}
 .dc-facts{display:grid;gap:4px;font:13px var(--mono);color:var(--muted)}
@@ -90,6 +91,10 @@ async function sharedFile(){ // the service worker parks a file shared from Andr
 
 /* ---------- render ---------- */
 const eur=n=>n==null?"couldn't read":"€"+Number(n).toLocaleString("en-IE",{minimumFractionDigits:2,maximumFractionDigits:2});
+// Google Calendar "add event" link: all-day on the due date. Calendar alerts are the reliable reminder on a phone.
+const calUrl=(text,due)=>{const d=due.replace(/-/g,""),n=new Date(due+"T12:00");n.setDate(n.getDate()+1);
+  const e=`${n.getFullYear()}${String(n.getMonth()+1).padStart(2,"0")}${String(n.getDate()).padStart(2,"0")}`;
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(text)+"&dates="+d+"/"+e+"&details="+encodeURIComponent("From LifeOS Papers")};
 const day=s=>new Date(s+"T12:00").toLocaleDateString("en-IE",{day:"numeric",month:"short"});
 const FACT_LABEL={payDate:"Pay date",frequency:"Paid",gross:"Gross",net:"Take-home",paye:"PAYE",usc:"USC",prsi:"PRSI",pension:"Pension",creditsYear:"Tax credits (year)",cutoffYear:"Cut-off (year)",amount:"Amount",dates:"Dates",
   days:"Days",kwh:"kWh",kwhDay:"kWh a day",costDay:"Cost a day",rate:"Top unit rate",standing:"Standing charge",discount:"Discount",vat:"VAT",total:"Total",
@@ -103,7 +108,7 @@ function factLines(f){return Object.entries(f).filter(([k,v])=>FACT_LABEL[k]&&v!
 // Card (v8): title, one bold verdict, one line, the actions, ONE button. Reasons, facts and the read text sit under "Details".
 function cardHtml(d,fresh){const c=d.card;
   return `<div class="dc-card"><h3>${esc(c.title)}</h3><p class="dc-verdict">${esc(c.summary[2])}</p><p class="dc-sub">${esc(c.summary[1])}</p>
-    ${c.actions.map(a=>`<div class="dc-li">${esc(a.text)}<small>by ${day(a.due)}</small></div>`).join("")}
+    ${c.actions.map(a=>`<div class="dc-li">${esc(a.text)}<small>by ${day(a.due)} · <a href="${esc(calUrl(a.text,a.due))}" target="_blank" rel="noopener" data-dc-cal>📅 Calendar</a></small></div>`).join("")}
     ${fresh?`<button class="go" style="padding:16px;font-size:16px" data-dc-keep>${c.actions.length?"Remind me":"Save"}</button>`:""}
     <details><summary>Details</summary>${c.problems.map(p=>`<div class="dc-li dc-${p.confidence}">${esc(p.text)}${p.quote?`<q>${esc(p.quote)}</q>`:""}</div>`).join("")}
       <div class="dc-facts">${factLines(c.facts)}</div>

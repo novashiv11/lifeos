@@ -116,3 +116,4 @@ Older entries were removed (privacy); see git history of Project-1 if ever neede
 
 ## Session 41 (2026-12-09): tradesperson quote checker (v8.6)
 - New paper type `quote`: RGI / Safe Electric number missing, >30% upfront, cash, ex-VAT (+13.5%), labour vs materials, valid-until reminder. Generic fixtures in `tests/test_docs_quote.py`.
+- v8.7: each action on a paper card has "📅 Calendar" (Google Calendar add-event link, all-day on the due date). Research said Calendar alerts are the reliable phone reminder; in-app nudges stay as backup.

@@ -55,6 +55,9 @@ class DocsUITest(PhoneBase):
         self.pg.click("[data-dc-paste]")
         self.assertEqual(self.pg.inner_text("#view .dc-verdict"), "1 thing to check.")
         self.assertIn("€246.81 total", self.pg.inner_text("#view .dc-card"))
+        cal = self.pg.get_attribute("[data-dc-cal]", "href")              # one tap → Google Calendar, all-day on the due date
+        self.assertTrue(cal.startswith("https://calendar.google.com/calendar/render?action=TEMPLATE&text=Ask%20the%20supplier"))
+        self.assertRegex(cal, r"&dates=(\d{8})/\d{8}&")
         self.pg.click("text=Details")
         self.assertIn("kWh a day: 9.34", self.pg.inner_text("#view .dc-card"))
         self.assertIn("Top unit rate: 35c/kWh", self.pg.inner_text("#view .dc-card"))
