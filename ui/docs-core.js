@@ -272,10 +272,19 @@ function checkLPT(text,opts={}){
       verdict(bad,basic&&charge!=null?"Charge matches your band. Nothing wrong.":"Dates read; charge not rechecked.")],
     problems,actions:c.actions,facts:{band:useBand,value,amount:charge,basic,laf:laf==null?null:`${laf>0?"+":""}${laf}%`,dates:c.facts.dates}}}
 
+/* ---------- privacy: hide IDs before any text leaves the phone ---------- */
+function redact(text){return String(text||"")
+  .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,"[email]")
+  .replace(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b/g,"[IBAN]")
+  .replace(/\b\d{7}[A-W][A-IW]?\b/gi,"[PPS]")
+  .replace(/\b\d{2}-\d{2}-\d{2}\b/g,"[sort code]")
+  .replace(/\b(pps|policy|account|acct|customer|reference|ref|member|mprn|gprn|employee|staff|payroll|property)(\s*(no\.?|number|id|#))?\s*[:#]?\s*(?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{3,}\b/gi,(m,w,n)=>`${w}${n||""} [hidden]`)
+  .replace(/\b\d(?:[ ]?\d){7,}\b/g,"[number]")}
+
 function explain(text,opts={}){
   const type=opts.type||classify(text);
   return type==="payslip"?checkPayslip(text,opts):type==="energy"?checkEnergy(text,opts):type==="insurance"?checkInsurance(text,opts):type==="revenue"&&/local property tax|\blpt\b/i.test(text)?checkLPT(text,opts):checkLetter(text,type,opts)}
 
-const API={TAX,PERIODS,classify,parsePayslip,recompute,checkPayslip,checkLetter,checkEnergy,parseEnergy,checkInsurance,checkLPT,lptBand,lptBasic,explain,datesIn,money,round2};
+const API={TAX,PERIODS,classify,parsePayslip,recompute,checkPayslip,checkLetter,checkEnergy,parseEnergy,checkInsurance,checkLPT,lptBand,lptBasic,redact,explain,datesIn,money,round2};
 root.DocsCore=API; if(typeof module!=="undefined")module.exports=API;
 })(typeof window!=="undefined"?window:globalThis);
