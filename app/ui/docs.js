@@ -75,6 +75,14 @@ async function handleFile(f){if(!f)return;try{await explainText(await fileText(f
 async function keep(){const d=S.current;if(!d)return;S.docs.unshift(d);await save();
   for(const a of d.card.actions)await R2.create("task",{title:a.text,due_date:a.due,area:"money"},"Saved ✓");
   S.current=null;render();toast(`Saved ✓ ${d.card.actions.length?`· ${d.card.actions.length} reminder${d.card.actions.length>1?"s":""} set`:""}`,false)}
+// Ask Jarvis (Claude) about a paper: only the redacted text + what the app found; opens in the user's own Claude.
+function paperPrompt(d){const c=d.card;
+  return `Explain this ${c.title} in plain English for someone living alone in Ireland: what it is, anything that looks wrong, what to do and by when. Short.\n\n`+
+    `My app found: ${c.summary.join(" ")}${c.problems.length?" "+c.problems.map(p=>p.text).join(" "):""}\n\n---\n${DC().redact(d.text).slice(0,5000)}`}
+function askPaper(d){if(!d)return;const q=paperPrompt(d);
+  try{navigator.clipboard&&navigator.clipboard.writeText(q).catch(()=>{})}catch(e){}
+  const url="https://claude.ai/new?q="+encodeURIComponent(q);window.open(url.length<8000?url:"https://claude.ai/new","_blank","noopener");
+  toast(url.length<8000?"Opening Jarvis":"Opening Jarvis: paste the copied text",false)}
 async function sharedFile(){ // the service worker parks a file shared from Android's share sheet here
   try{const c=await caches.open("lifeos-share"),r=await c.match("shared-file");if(!r)return;await c.delete("shared-file");
     const name=decodeURIComponent(r.headers.get("x-name")||"shared"),blob=await r.blob();
@@ -98,7 +106,8 @@ function cardHtml(d,fresh){const c=d.card;
     ${c.actions.map(a=>`<div class="dc-li">${esc(a.text)}<small>by ${day(a.due)}</small></div>`).join("")}
     ${fresh?`<button class="go" style="padding:16px;font-size:16px" data-dc-keep>${c.actions.length?"Remind me":"Save"}</button>`:""}
     <details><summary>Details</summary>${c.problems.map(p=>`<div class="dc-li dc-${p.confidence}">${esc(p.text)}${p.quote?`<q>${esc(p.quote)}</q>`:""}</div>`).join("")}
-      <div class="dc-facts">${factLines(c.facts)}</div><pre>${esc(d.text.slice(0,4000))}</pre></details>
+      <div class="dc-facts">${factLines(c.facts)}</div>
+      <button class="linkbtn" data-dc-ask>Ask Jarvis about this ›</button><p class="dc-sub">Jarvis gets only this text, IDs hidden:</p><pre>${esc(DC().redact(d.text).slice(0,4000))}</pre></details>
     ${fresh?`<button class="linkbtn" data-dc-drop>Don't save</button>`:`<button class="linkbtn" data-dc-close>Close</button>`}</div>`}
 function render3(){
   if(!S.loaded){load().then(()=>{render();if(sharedAtLoad)sharedFile()});return `<p class="dc-sub">Opening…</p>`}
@@ -122,6 +131,7 @@ document.addEventListener("change",e=>{if(e.target.id==="dcFile"||e.target.id===
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("button");if(!b)return;
   if(b.hasAttribute("data-dc-paste")){const t=(document.getElementById("dcText")||{}).value||"";if(t.trim().length<20){toast("Paste a bit more of the document",false);return}await explainText(t,"Pasted text");return}
   if(b.hasAttribute("data-dc-keep")){await keep();return}
+  if(b.hasAttribute("data-dc-ask")){askPaper(S.current||S.docs.find(d=>d.id===S.open));return}
   if(b.hasAttribute("data-dc-drop")){S.current=null;render();return}
   if(b.hasAttribute("data-dc-close")){S.open=null;render();return}
   if(b.dataset.dcOpen){S.open=+b.dataset.dcOpen;render();window.scrollTo(0,0);return}
@@ -132,5 +142,5 @@ document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.c
 });
 
 window.EXTRA_VIEWS=window.EXTRA_VIEWS||{};
-EXTRA_VIEWS.docs={title:"Papers",render:render3,mount(){},menu:{icon:"📄",title:"Papers",sub:""},_test:{S,load,save,explainText,keep}};
+EXTRA_VIEWS.docs={title:"Papers",render:render3,mount(){},menu:{icon:"📄",title:"Papers",sub:""},_test:{S,load,save,explainText,keep,paperPrompt}};
 })();

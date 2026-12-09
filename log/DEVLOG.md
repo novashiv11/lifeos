@@ -110,3 +110,6 @@ Older entries were removed (privacy); see git history of Project-1 if ever neede
 
 ## Session 39 (2026-12-08): LPT checker (v8.4)
 - Last checker from the spec. Revenue LPT letters: band 2026–2030 table, charge must sit in basic ±15%, value vs band, council % shown; dates → actions as before. Sources: Revenue valuation bands page + technical paper (via search; site fetch blocked).
+
+## Session 40 (2026-12-09): Ask Jarvis about a paper (v8.5)
+- Spec privacy rule: AI gets only extracted text, user sees what's sent. Card Details: "Ask Jarvis about this ›" opens claude.ai/new with the app's findings + redacted text (PPS, IBAN, sort code, account/policy/MPRN numbers, emails, long digit runs hidden). Details now shows that redacted text.
