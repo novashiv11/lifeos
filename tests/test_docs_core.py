@@ -102,6 +102,15 @@ class DocsCoreTest(unittest.TestCase):
         self.assertTrue(c["actions"][0]["text"].startswith("Choose how to pay"))
         self.assertTrue(c["actions"][1]["text"].startswith("Pay"))
 
+    def test_redact_hides_ids_keeps_amounts(self):
+        t = ("PPS No: 1234567TA\nIBAN IE29 AIBK 9311 5212 3456 78\nSort code 93-11-52 Account 12345678\n"
+             "Policy number HX-000000\nMPRN 10000000000\nmail a.b@example.com\nGross Pay 4,200.00 on 25/09/2026")
+        r = self.run_js(f"D.redact({json.dumps(t)})")
+        for secret in ["1234567TA", "IE29", "93-11-52", "12345678", "HX-000000", "10000000000", "a.b@example.com"]:
+            self.assertNotIn(secret, r)
+        self.assertIn("Policy number [hidden]", r)
+        self.assertIn("Gross Pay 4,200.00 on 25/09/2026", r)
+
 
 if __name__ == "__main__":
     unittest.main()

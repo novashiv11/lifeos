@@ -58,6 +58,12 @@ class DocsUITest(PhoneBase):
         self.pg.click("text=Details")
         self.assertIn("kWh a day: 9.34", self.pg.inner_text("#view .dc-card"))
         self.assertIn("Top unit rate: 35c/kWh", self.pg.inner_text("#view .dc-card"))
+        self.pg.evaluate("window._opened = []; window.open = u => { window._opened.push(u); return null }; 0")
+        self.pg.click("[data-dc-ask]")                             # Ask Jarvis: redacted text only
+        url = self.pg.evaluate("decodeURIComponent(window._opened[0])")
+        self.assertTrue(url.startswith("https://claude.ai/new?q=Explain this Energy bill"))
+        self.assertIn("MPRN [hidden]", url)
+        self.assertNotIn("10000000000", url)
         self.pg.click("[data-dc-drop]")
         self.pg.click("text=Paste text")
         self.pg.fill("#dcText", policy())

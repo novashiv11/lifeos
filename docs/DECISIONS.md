@@ -39,3 +39,4 @@
 - 2026-11-27: Home = one reminder list ("Yaad"); growth card and home money line deleted. Thinking/help lives in Jarvis (Claude).
 - 2026-11-27: App frozen; Play Store €1–2/mo plan dropped. Life admin = Jarvis (Claude Project + skills) + Google Calendar reminders. Metric: closed loops/week.
 - 2026-12-07: App resumed as "LifeOS – House Brain" (founder's spec). Same stack (plain JS PWA). pdf.js vendored (1.4 MB, lazy); OCR from jsDelivr on demand. Share target is now POST (files); sw.js maps text shares back to GET params.
+- 2026-12-09: Papers can send text to Claude only on the user's tap ("Ask Jarvis about this"), via claude.ai/new in their own account, never images, IDs redacted by `redact()`; the exact text is shown on the card first.
