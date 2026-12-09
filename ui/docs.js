@@ -75,7 +75,8 @@ async function explainText(text,name){
 async function handleFile(f){if(!f)return;try{await explainText(await fileText(f),f.name)}catch(e){S.busy="";render();toast(e.message||"Couldn't read that file",false)}}
 async function keep(){const d=S.current;if(!d)return;S.docs.unshift(d);await save();
   for(const a of d.card.actions)await R2.create("task",{title:a.text,due_date:a.due,area:"money"},"Saved ✓");
-  S.current=null;render();toast(`Saved ✓ ${d.card.actions.length?`· ${d.card.actions.length} reminder${d.card.actions.length>1?"s":""} set`:""}`,false)}
+  S.current=null;render();if(d.card.actions.length){view=HOME;window.scrollTo(0,0);window.render()}
+  toast(`Saved ✓ ${d.card.actions.length?`· ${d.card.actions.length} reminder${d.card.actions.length>1?"s":""} set`:""}`,false)}
 // Ask Jarvis (Claude) about a paper: only the redacted text + what the app found; opens in the user's own Claude.
 function paperPrompt(d){const c=d.card;
   return `Explain this ${c.title} in plain English for someone living alone in Ireland: what it is, anything that looks wrong, what to do and by when. Short.\n\n`+
@@ -107,7 +108,9 @@ function factLines(f){return Object.entries(f).filter(([k,v])=>FACT_LABEL[k]&&v!
   Object.entries(f.variable||{}).map(([k,v])=>`<div>${esc(k)}: <b>${eur(v)}</b></div>`).join("")}
 // Card (v8): title, one bold verdict, one line, the actions, ONE button. Reasons, facts and the read text sit under "Details".
 function cardHtml(d,fresh){const c=d.card;
-  return `<div class="dc-card"><h3>${esc(c.title)}</h3><p class="dc-verdict">${esc(c.summary[2])}</p><p class="dc-sub">${esc(c.summary[1])}</p>
+  // The verdict says WHAT looks wrong (the strongest flag), not just how many.
+  const bad=c.problems.filter(p=>p.confidence!=="low").sort((a,b)=>(a.confidence==="high"?0:1)-(b.confidence==="high"?0:1)),top=bad[0];
+  return `<div class="dc-card"><h3>${esc(c.title)}</h3><p class="dc-verdict">${esc(top?top.text:c.summary[2])}</p>${bad.length>1?`<p class="dc-sub">+${bad.length-1} more under Details</p>`:""}<p class="dc-sub">${esc(c.summary[1])}</p>
     ${c.actions.map(a=>`<div class="dc-li">${esc(a.text)}<small>by ${day(a.due)} · <a href="${esc(calUrl(a.text,a.due))}" target="_blank" rel="noopener" data-dc-cal>📅 Calendar</a></small></div>`).join("")}
     ${fresh?`<button class="go" style="padding:16px;font-size:16px" data-dc-keep>${c.actions.length?"Remind me":"Save"}</button>`:""}
     <details><summary>Details</summary>${c.problems.map(p=>`<div class="dc-li dc-${p.confidence}">${esc(p.text)}${p.quote?`<q>${esc(p.quote)}</q>`:""}</div>`).join("")}
