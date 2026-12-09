@@ -93,8 +93,8 @@ const eur=n=>n==null?"couldn't read":"€"+Number(n).toLocaleString("en-IE",{min
 const day=s=>new Date(s+"T12:00").toLocaleDateString("en-IE",{day:"numeric",month:"short"});
 const FACT_LABEL={payDate:"Pay date",frequency:"Paid",gross:"Gross",net:"Take-home",paye:"PAYE",usc:"USC",prsi:"PRSI",pension:"Pension",creditsYear:"Tax credits (year)",cutoffYear:"Cut-off (year)",amount:"Amount",dates:"Dates",
   days:"Days",kwh:"kWh",kwhDay:"kWh a day",costDay:"Cost a day",rate:"Top unit rate",standing:"Standing charge",discount:"Discount",vat:"VAT",total:"Total",
-  contractEnd:"Contract ends",due:"Due",estimated:"Estimated reading",premium:"Premium",excess:"Excess",renewal:"Renews",helpline:"Claims line",ncd:"No-claims",band:"Band",value:"Value",basic:"Basic charge",laf:"Council adjustment"};
-const PLAIN=new Set(["band","laf","days","kwh","kwhDay","frequency","helpline","ncd","payDate"]),DAYK=new Set(["contractEnd","due","renewal"]);
+  contractEnd:"Contract ends",due:"Due",estimated:"Estimated reading",premium:"Premium",excess:"Excess",renewal:"Renews",helpline:"Claims line",ncd:"No-claims",band:"Band",value:"Value",basic:"Basic charge",laf:"Council adjustment",deposit:"Upfront",exVat:"Before VAT",validUntil:"Valid until"};
+const PLAIN=new Set(["deposit","band","laf","days","kwh","kwhDay","frequency","helpline","ncd","payDate"]),DAYK=new Set(["validUntil","contractEnd","due","renewal"]);
 const fact=(k,v)=>k==="rate"?`${Math.round(v*10000)/100}c/kWh`:v===true?"yes":DAYK.has(k)?day(v):PLAIN.has(k)||typeof v!=="number"?String(v):eur(v);
 function factLines(f){return Object.entries(f).filter(([k,v])=>FACT_LABEL[k]&&v!=null&&!(Array.isArray(v)&&!v.length)).map(([k,v])=>
   `<div>${FACT_LABEL[k]}: <b>${esc(Array.isArray(v)?v.map(day).join(", "):fact(k,v))}</b></div>`).join("")+
