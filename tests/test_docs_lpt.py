@@ -50,6 +50,10 @@ class LPTTest(unittest.TestCase):
         c = self.card(lpt(extra="Market value declared: €450,000"))
         self.assertIn("€450,000.00 is band 4, the letter says band 3", " ".join(p["text"] for p in c["problems"]))
 
+    def test_band_with_colon_and_plain_liability_line(self):
+        c = self.card("Revenue\nLocal Property Tax 2027\nValuation band: 3\nYour LPT liability is €366 per year\nPay by 1 Mar 2027")
+        self.assertEqual((c["facts"]["band"], c["facts"]["amount"], c["facts"]["laf"]), (3, 366, "+10%"))
+
     def test_other_revenue_letters_unchanged(self):
         c = self.card("Revenue notice\nPreliminary tax payment due by 31 Oct 2026\nAmount due €500.00")
         self.assertEqual(c["type"], "revenue")
