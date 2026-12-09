@@ -30,14 +30,27 @@ function datesIn(text){const out=[];let m;DATE_RE.lastIndex=0;
     if(mo>=1&&mo<=12&&d>=1&&d<=31&&y>2000&&y<2100)out.push({iso:`${y}-${pad(mo)}-${pad(d)}`,at:m.index})}
   return out}
 const MONEY_RE=/(?:€|eur\s*)?\s*(-?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|-?\d+(?:\.\d{1,2})?)(?![\d.,]*\s*%)(?![\d\/])/i;
+const MONEY_G=new RegExp(MONEY_RE.source,"ig");
 const money=s=>{const m=MONEY_RE.exec(s||"");return m?parseFloat(m[1].replace(/,/g,"")):null};
 // First amount after a label (same line, else the next line). Labels are regexes; the first that matches wins.
-function field(lines,labels){
-  for(const re of labels)for(let i=0;i<lines.length;i++){const m=re.exec(lines[i]);if(!m)continue;
+const amounts=l=>{const out=[];let m;MONEY_G.lastIndex=0;while((m=MONEY_G.exec(l)))out.push(parseFloat(m[1].replace(/,/g,"")));return out};
+// First amount after a label. Year-to-date and employer lines are only used when nothing else matches; the next line is
+// only borrowed when it holds exactly one amount (a row of several is a table, read by readTable).
+const SIDE=/to date|\bytd\b|cumulative|\ber\b|employer/i;
+function field(lines,labels,{side=true}={}){
+  for(const pass of side?[0,1]:[0])for(const re of labels)for(let i=0;i<lines.length;i++){const m=re.exec(lines[i]);if(!m)continue;
+    if(!pass&&SIDE.test(lines[i]))continue;
     const after=lines[i].slice(m.index+m[0].length);let v=money(after);
-    if(v==null&&i+1<lines.length&&!/[a-z]{3}/i.test(lines[i+1].replace(/€|eur/ig,"")))v=money(lines[i+1]);
+    if(v==null&&i+1<lines.length&&!/[a-z]{3}/i.test(lines[i+1].replace(/€|eur/ig,""))&&amounts(lines[i+1]).length===1)v=money(lines[i+1]);
     if(v!=null)return v}
   return null}
+// Header row of labels + next row of amounts (PDF tables): map by column order.
+function readTable(lines,cols){const out={};
+  for(let i=0;i+1<lines.length;i++){if(SIDE.test(lines[i]))continue;
+    const found=[];for(const [k,re] of cols){if(k in out)continue;const m=re.exec(lines[i]);if(m)found.push([m.index,k])}
+    if(found.length<2)continue;const vals=amounts(lines[i+1]);
+    if(vals.length===found.length&&!/[a-z]{3}/i.test(lines[i+1].replace(/€|eur/ig,""))){found.sort((a,b)=>a[0]-b[0]);found.forEach(([,k],j)=>out[k]=vals[j])}}
+  return out}
 const linesOf=text=>String(text||"").split(/\r?\n/).map(l=>l.replace(/\s+/g," ").trim()).filter(Boolean);
 
 /* ---------- classify ---------- */
@@ -64,14 +77,16 @@ function parsePayslip(text){
   const L=linesOf(text), freq=frequency(text);
   const ds=datesIn(text), payDate=(()=>{const lab=L.findIndex(l=>/pay(ment)? date|date paid|process date/i.test(l));
     if(lab>=0){const d=datesIn(L[lab]+" "+(L[lab+1]||""));if(d.length)return d[0].iso}return ds.length?ds[0].iso:null})();
+  const T=readTable(L,[["gross",/gross/i],["paye",/\bpaye\b|income tax|\btax\b(?! credit| cut| band| rate| year)/i],["usc",/\busc\b/i],["prsi",/\bprsi\b/i],["net",/\bnet\b/i],["pension",/pension/i],["basic",/basic/i]]);
+  const f=(k,labels)=>k in T?T[k]:field(L,labels,{side:true});
   const p={freq,payDate,
-    basic:field(L,[/basic(?: pay| salary)?/i,/salary/i]),
-    gross:field(L,[/total gross|gross pay|gross for tax|gross/i]),
-    paye:field(L,[/\bpaye\b|income tax/i]),
-    usc:field(L,[/\busc\b|universal social/i]),
-    prsi:field(L,[/(?:ee |employee )?prsi(?! class)/i]),
-    net:field(L,[/net pay|net amount|take home|net/i]),
-    pension:field(L,[/pension|\bavc\b/i]),
+    basic:f("basic",[/basic(?: pay| salary)?/i,/salary/i]),
+    gross:f("gross",[/total gross|gross pay|gross for tax|gross/i]),
+    paye:f("paye",[/\bpaye\b|income tax|tax (paid|deducted)/i]),
+    usc:f("usc",[/\busc\b|universal social/i]),
+    prsi:f("prsi",[/(?:ee |employee )?prsi(?! class)/i]),
+    net:f("net",[/net pay|net amount|take home|net/i]),
+    pension:f("pension",[/pension|\bavc\b/i]),
     credits:field(L,[/tax credits?/i,/\bcredits?\b/i]),
     cutoff:field(L,[/(?:standard rate )?cut[- ]?off|srcop|rate band/i]),
     variable:{}};
@@ -148,26 +163,27 @@ function checkLetter(text,type,opts={}){
     problems,actions,facts:{amount,dates:future.map(d=>d.iso)}}}
 
 /* ---------- energy bill: recompute the lines, compare with past bills ---------- */
-const MONEY_G=new RegExp(MONEY_RE.source,"ig");
 const lastMoney=l=>{let m,v=null;MONEY_G.lastIndex=0;while((m=MONEY_G.exec(l)))v=parseFloat(m[1].replace(/,/g,""));return v};
 const euroRate=(n,unit)=>unit||n>2?n/100:n; // "35.00c" or "35.0" are cents, "€0.35" is euro
-const RATE=String.raw`\s*(?:@|x|×|at)\s*(€)?\s*(\d+(?:\.\d+)?)\s*(c\b|cents?)?`;
+const RATE=String.raw`\s*(@|x|×|at)?\s*(€)?\s*(\d+(?:\.\d+)?)\s*(c\b|cents?)?`;
+// Without "@" the rate must look like one ("35.00c", "€0.18" or a decimal), so "570 kWh 61 days" isn't read as a rate.
+const rateOk=m=>m&&(m[2]||m[3]||m[5]||/\./.test(m[4]));
 const UNITS_RE=new RegExp(String.raw`(\d[\d,]*(?:\.\d+)?)\s*(?:kwh|units?)`+RATE,"i");
 const DAYS_RE=new RegExp(String.raw`(\d+)\s*days?`+RATE,"i");
 const datesNear=(text,re,today)=>datesIn(text).filter(d=>d.iso>=(today||"")&&re.test(text.slice(Math.max(0,d.at-45),d.at).toLowerCase()));
 const daysBetween=(a,b)=>Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5);
 const verdict=(bad,ok)=>bad.length?`${bad.length} thing${bad.length>1?"s":""} to check.`:ok;
-function charge(l){const m=DAYS_RE.exec(l);return m?{days:+m[1],amount:round2(+m[1]*euroRate(+m[3],m[4]))}:{amount:lastMoney(l)}}
+function charge(l){const m=DAYS_RE.exec(l);return rateOk(m)?{days:+m[1],amount:round2(+m[1]*euroRate(+m[4],m[5]))}:{amount:lastMoney(l)}}
 function parseEnergy(text){
   const L=linesOf(text), e={units:[],standing:null,pso:null,discount:0,vat:null,total:null,days:null};
   for(const l of L){
     const u=UNITS_RE.exec(l);
-    if(u&&!/total/i.test(l)){e.units.push({label:(l.slice(0,u.index).replace(/[^a-z ]/gi,"").trim()||"Units"),kwh:+u[1].replace(/,/g,""),rate:euroRate(+u[3],u[4])});continue}
+    if(rateOk(u)&&!/total/i.test(l)){e.units.push({label:(l.slice(0,u.index).replace(/[^a-z ]/gi,"").trim()||"Units"),kwh:+u[1].replace(/,/g,""),rate:euroRate(+u[4],u[5])});continue}
     if(/standing/i.test(l)&&e.standing==null){const c=charge(l);e.standing=c.amount;if(c.days)e.days=c.days;continue}
     if(/\bpso\b/i.test(l)&&e.pso==null){e.pso=charge(l).amount;continue}
     if(/discount|credit applied/i.test(l)&&!/no claims/i.test(l)){const v=lastMoney(l);if(v)e.discount=round2(e.discount+Math.abs(v));continue}
-    if(/\bvat\b/i.test(l)&&!/reg|number|no\./i.test(l)&&e.vat==null){e.vat=lastMoney(l);continue}
-    if(/total (due|amount|charges|this bill|payable)|amount (due|payable)|balance due|new charges/i.test(l)&&!/kwh|units/i.test(l)&&e.total==null)e.total=lastMoney(l);
+    if(/\bvat\b/i.test(l)&&!/reg|number|no\.|excl|ex\.? vat|before vat|incl/i.test(l)&&e.vat==null){e.vat=lastMoney(l);continue}
+    if(/total (due|amount|charges|this bill|payable)|amount (due|payable)|balance due|new charges/i.test(l)&&!/kwh|units|excl|ex\.? vat|before vat|sub-?total/i.test(l)&&e.total==null)e.total=lastMoney(l);
   }
   const period=L.find(l=>/period|billing|from/i.test(l)&&datesIn(l).length>=2);
   if(period){const d=datesIn(period).map(x=>x.iso).sort();e.days=daysBetween(d[0],d[d.length-1])+1}
