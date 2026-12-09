@@ -96,6 +96,12 @@ class BillsTest(unittest.TestCase):
         self.assertIn("Accidental damage: Not covered", c["problems"][0]["quote"])
         self.assertEqual(c["actions"], [{"text": "Insurance renews 28 Feb 2027: get 2 quotes", "due": "2027-02-07"}])
 
+    def test_insurance_table_and_excess_with_subsidence_on_same_line(self):
+        t = policy().replace("Standard excess €350\nSubsidence excess €1,000", "Excess €350 (subsidence excess €1,000)")
+        t = t.replace("Buildings: Not covered", "Buildings Not insured -").replace("Contents: Covered €40,000", "Contents Insured €40,000")
+        f = self.card(t)["facts"]
+        self.assertEqual((f["excess"], f["sections"]["Buildings"], f["sections"]["Contents"]), (350, False, True))
+
     def test_insurance_premium_up_high_excess_protected_ncd(self):
         prev = {"type": "insurance", "facts": {"premium": 250}}
         c = self.card(policy(ncd="No claims bonus 5 years protected", excess="600"), history=[prev])
