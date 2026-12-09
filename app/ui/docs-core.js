@@ -120,7 +120,7 @@ function checkPayslip(text,opts={}){
   if(r){
     const std=r.cfg.credits.personal+r.cfg.credits.employee;
     if(r.creditsYear!=null&&r.creditsYear<std-1){problems.push({text:`Tax credits ${eur(r.creditsYear)}/year, below the standard ${eur(std)}. You may be overpaying.`,confidence:"high"});
-      ask("Check tax credits in Revenue myAccount",7)}
+      ask(`Check tax credits in Revenue myAccount (${eur(r.creditsYear)} vs ${eur(std)} a year)`,7)}
     if(r.creditsYear==null)problems.push({text:`Couldn't read your tax credits; used the standard ${eur(std)} a year.`,confidence:"low"});
     for(const [k,label] of [["paye","PAYE"],["usc","USC"],["prsi","PRSI"]]){
       if(p[k]==null){problems.push({text:`Couldn't read ${label} on the payslip.`,confidence:"low"});continue}
@@ -128,7 +128,8 @@ function checkPayslip(text,opts={}){
       if(Math.abs(diff)>1){problems.push({text:`${label} ${diff>0?"too high":"too low"} by ${eur(Math.abs(diff))} (${eur(p[k])}, should be ${eur(r[k])}).`,
         confidence:k==="paye"&&Math.abs(diff)<25?"medium":"high"});}
     }
-    if(problems.some(x=>/ too (high|low) by/.test(x.text)))ask("Ask payroll to explain the tax gap");
+    const gaps=problems.map(x=>/^(\w+) too (high|low) by (€[\d,.]+)/.exec(x.text)).filter(Boolean);
+    if(gaps.length)ask(`Ask payroll to explain the tax gap (${gaps.map(g=>`${g[1]} ${g[2]==="high"?"+":"−"}${g[3]}`).join(", ")})`);
   }
   // Variable pay vs average of earlier payslips
   for(const [k,v] of Object.entries(p.variable)){

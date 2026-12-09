@@ -26,7 +26,9 @@ class DocsUITest(PhoneBase):
         self.pg.click("text=Paste text")
         self.pg.fill("#dcText", slip(paye="720.00"))
         self.pg.click("[data-dc-paste]")
-        self.assertEqual(self.pg.inner_text("#view .dc-verdict"), "2 things to check.")
+        self.assertIn("Tax credits €3,800.00/year, below the standard", self.pg.inner_text("#view .dc-verdict"))  # says what, not how many
+        self.assertIn("+1 more under Details", self.pg.inner_text("#view .dc-card"))
+        self.assertIn("Ask payroll to explain the tax gap (PAYE +€9.23)", self.pg.inner_text("#view .dc-card"))
         self.assertEqual(self.pg.inner_text("[data-dc-keep]"), "Remind me")
         card = self.pg.text_content("#view")
         self.assertIn("Payslip", card)
@@ -34,6 +36,8 @@ class DocsUITest(PhoneBase):
         self.assertIn("below the standard", card)
         self.pg.click("[data-dc-keep]")
         self.pg.wait_for_function("items.size === 2")             # two actions → two reminders
+        self.pg.wait_for_selector(".td-next")                       # back on Home: Do next shows the first one
+        self.assertIn("Ask payroll", self.pg.inner_text(".td-next"))
         due = self.pg.evaluate("[...items.values()].map(i => i.due).sort()")
         self.assertTrue(all(due))
         raw = self.pg.evaluate("""new Promise(ok => { const r = indexedDB.open('lifeos-docs', 1);
@@ -53,12 +57,12 @@ class DocsUITest(PhoneBase):
         self.pg.click("text=Paste text")
         self.pg.fill("#dcText", bill(total="246.81"))
         self.pg.click("[data-dc-paste]")
-        self.assertEqual(self.pg.inner_text("#view .dc-verdict"), "1 thing to check.")
+        self.assertEqual(self.pg.inner_text("#view .dc-verdict"), "The lines add up to €226.81 with 9% VAT; the bill says €246.81.")
         self.assertIn("€246.81 total", self.pg.inner_text("#view .dc-card"))
         cal = self.pg.get_attribute("[data-dc-cal]", "href")              # one tap → Google Calendar, all-day on the due date
         self.assertTrue(cal.startswith("https://calendar.google.com/calendar/render?action=TEMPLATE&text=Ask%20the%20supplier"))
         self.assertRegex(cal, r"&dates=(\d{8})/\d{8}&")
-        self.pg.click("text=Details")
+        self.pg.click(".dc-card summary")
         self.assertIn("kWh a day: 9.34", self.pg.inner_text("#view .dc-card"))
         self.assertIn("Top unit rate: 35c/kWh", self.pg.inner_text("#view .dc-card"))
         self.pg.evaluate("window._opened = []; window.open = u => { window._opened.push(u); return null }; 0")
@@ -72,7 +76,7 @@ class DocsUITest(PhoneBase):
         self.pg.fill("#dcText", policy())
         self.pg.click("[data-dc-paste]")
         self.assertIn("Home insurance", self.pg.inner_text("#view .dc-card h3"))
-        self.pg.click("text=Details")
+        self.pg.click(".dc-card summary")
         card = self.pg.inner_text("#view .dc-card")
         self.assertIn("Buildings: not covered", card)
         self.assertIn("Claims line: 1800 000 000", card)
