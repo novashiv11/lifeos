@@ -16,6 +16,9 @@
 - `checkLPT` in `docs-core.js` for Revenue letters that mention Local Property Tax. 2026–2030 table (value on 1 Nov 2025): band 1 to €240k = €95, band 2 to €315k = €235, then €105k bands at 0.0906% of the mid-point (bands 3–5 = €333 / €428 / €523, checked against Revenue's table), plus 0.25% of the mid-point above €1.26m for bands 12–19 (formula, not checked line by line). Over €2.1m: not rechecked.
 - Flags: charge outside basic ±15% (council adjustment), declared value in a different band. Shows the council adjustment it implies.
 
+## Tradesperson quote checker (v8.6, first slice of the phase-2 Tradesperson stub)
+- `checkQuote`: gas/boiler without an RGI number (high) → check rgii.ie; electrical without Safe Electric (medium) → check safeelectric.ie; >30% upfront; cash only; ex-VAT price (+13.5%); labour/materials not split (low); "valid until" → decide 2 days before.
+
 ## Payslip checker (phase 1)
 - Yearly config `TAX` in `app/ui/docs-core.js`: 2026 band €44,000, credits €2,000 + €2,000, USC 0.5% to €12,012 / 2% to €28,700 / 3% to €70,044 / 8%, PRSI 4.2% then 4.35% from 1 Oct 2026; 2027 band €46,500, credits €2,125 + €2,125, USC 2% band to €30,300, PRSI 4.5% from 1 Oct 2027. Add a year = add one entry.
 - Per-period (non-cumulative) recompute; payroll uses cumulative maths, equal while pay is steady, so small PAYE gaps (< €25) are "medium" confidence. Pension contributions reduce PAYE-taxable pay. PRSI credit for €352–€424/week applied.

@@ -113,3 +113,6 @@ Older entries were removed (privacy); see git history of Project-1 if ever neede
 
 ## Session 40 (2026-12-09): Ask Jarvis about a paper (v8.5)
 - Spec privacy rule: AI gets only extracted text, user sees what's sent. Card Details: "Ask Jarvis about this ›" opens claude.ai/new with the app's findings + redacted text (PPS, IBAN, sort code, account/policy/MPRN numbers, emails, long digit runs hidden). Details now shows that redacted text.
+
+## Session 41 (2026-12-09): tradesperson quote checker (v8.6)
+- New paper type `quote`: RGI / Safe Electric number missing, >30% upfront, cash, ex-VAT (+13.5%), labour vs materials, valid-until reminder. Generic fixtures in `tests/test_docs_quote.py`.

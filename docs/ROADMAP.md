@@ -11,6 +11,7 @@ Plan of record: this file (2026-11-27). `docs/MASTER_PLAN.md` is the old app pla
 - [x] Phase 4: energy bill + home insurance checkers (v8.3)
 - [x] LPT letter checker (v8.4)
 - [x] Ask Jarvis about a paper, IDs redacted (v8.5)
+- [x] Tradesperson quote checker (v8.6)
 - [ ] Founder: run one real energy bill and the insurance schedule through Papers
 
 ## Before: offload via Jarvis (2026-11-27)

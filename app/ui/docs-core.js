@@ -45,6 +45,7 @@ const KINDS={
   payslip:[/\bpaye\b/i,/\busc\b/i,/\bprsi\b/i,/net pay/i,/gross pay|gross/i,/tax credit/i,/cut[- ]?off|srcop/i,/payslip|pay slip|pay advice/i],
   energy:[/\bkwh\b/i,/\bmprn\b|\bgprn\b/i,/standing charge/i,/unit rate|day units|night units|peak/i,/electricity|energy|gas bill/i,/meter reading/i],
   insurance:[/policy schedule|schedule of insurance/i,/\bexcess\b/i,/no claims? (discount|bonus)/i,/\binsured\b/i,/policy (number|no)/i,/sum insured|cover/i],
+  quote:[/\bquot(e|ation)\b/i,/\bestimate\b/i,/labou?r|materials|parts/i,/deposit|upfront|in advance/i,/valid (for|until)|validity/i,/plumb|electric|rewir|gas|boiler|roof|tiling|carpent|paint|install/i],
   revenue:[/\brevenue\b/i,/local property tax|\blpt\b/i,/myaccount|ros\.ie|revenue\.ie/i,/assessment|notice|statement of liability/i,/payment (due|method)|pay by/i],
 };
 function classify(text){
@@ -272,6 +273,30 @@ function checkLPT(text,opts={}){
       verdict(bad,basic&&charge!=null?"Charge matches your band. Nothing wrong.":"Dates read; charge not rechecked.")],
     problems,actions:c.actions,facts:{band:useBand,value,amount:charge,basic,laf:laf==null?null:`${laf>0?"+":""}${laf}%`,dates:c.facts.dates}}}
 
+/* ---------- tradesperson quote: registration, deposit, cash, VAT, validity ---------- */
+function checkQuote(text,opts={}){
+  const today=opts.today||iso(new Date()), L=linesOf(text), problems=[], actions=[];
+  const ask=(t,due)=>actions.push({text:t,due:due<today?today:due});
+  const tl=L.find(l=>/grand total|total (price|cost|amount|due|incl)|^total\b|quote total|price/i.test(l)&&(lastMoney(l)||0)>0);
+  const total=tl?lastMoney(tl):null, exVat=/ex(cl(uding|\.)?)?\.? ?vat|plus vat|\+ ?vat/i.test(text)&&!/incl(uding|\.)? ?vat/i.test(text);
+  if(exVat&&total!=null)problems.push({text:`Price is before VAT: add 13.5%, so about ${eur(total*1.135)}.`,confidence:"medium",quote:L.find(l=>/vat/i.test(l))});
+  const dl=L.find(l=>/deposit|upfront|up front|in advance/i.test(l));
+  let dep=null;if(dl){const pc=/(\d{1,3})\s*%/.exec(dl);dep=pc?+pc[1]:total&&lastMoney(dl)?Math.round(lastMoney(dl)/total*100):null}
+  if(dep!=null&&dep>30)problems.push({text:`Asks for ${dep}% before the job. Pay most of it only when the work is done.`,confidence:"high",quote:dl});
+  if(/cash only|cash preferred|cash price|no receipt|cash discount/i.test(text))problems.push({text:"Cash: no record if something goes wrong. Ask for an invoice and pay by card or transfer.",confidence:"high",quote:L.find(l=>/cash/i.test(l))});
+  if(/\bgas\b|boiler/i.test(text)&&!/\brgii?\b|registered gas installer/i.test(text)){problems.push({text:"No RGI number. Gas work must be done by a Registered Gas Installer.",confidence:"high"});
+    ask("Check the installer on rgii.ie before booking",addDays(today,2))}
+  if(/electric|rewir|socket|fuse ?board|consumer unit/i.test(text)&&!/safe electric|\breci\b|registered electrical/i.test(text)){problems.push({text:"No Safe Electric number. Electrical work needs a registered electrician.",confidence:"medium"});
+    ask("Check the electrician on safeelectric.ie before booking",addDays(today,2))}
+  if(!/materials|parts|supply/i.test(text)||!/labou?r/i.test(text))problems.push({text:"Doesn't split labour and materials. Ask what's included.",confidence:"low"});
+  const valid=datesIn(text).filter(d=>d.iso>=today&&/valid|expir|until|accept by/.test(text.slice(Math.max(0,d.at-45),d.at).toLowerCase()))[0];
+  if(valid)ask(`Quote valid until ${nice(valid.iso)}: decide`,addDays(valid.iso,-2));
+  const bad=problems.filter(x=>x.confidence!=="low");
+  return {type:"quote",title:"Quote",
+    summary:["Quote from a tradesperson.",[total!=null?`${eur(total)}${exVat?" + VAT":""}`:"Total not read",dep!=null?`${dep}% upfront`:null,valid?`valid to ${nice(valid.iso)}`:null].filter(Boolean).join(" · ")+".",
+      verdict(bad,"Nothing worrying. Fine to book.")],
+    problems,actions,facts:{total,deposit:dep==null?null:`${dep}%`,exVat:exVat||null,validUntil:valid?valid.iso:null}}}
+
 /* ---------- privacy: hide IDs before any text leaves the phone ---------- */
 function redact(text){return String(text||"")
   .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,"[email]")
@@ -283,8 +308,8 @@ function redact(text){return String(text||"")
 
 function explain(text,opts={}){
   const type=opts.type||classify(text);
-  return type==="payslip"?checkPayslip(text,opts):type==="energy"?checkEnergy(text,opts):type==="insurance"?checkInsurance(text,opts):type==="revenue"&&/local property tax|\blpt\b/i.test(text)?checkLPT(text,opts):checkLetter(text,type,opts)}
+  return type==="payslip"?checkPayslip(text,opts):type==="energy"?checkEnergy(text,opts):type==="insurance"?checkInsurance(text,opts):type==="quote"?checkQuote(text,opts):type==="revenue"&&/local property tax|\blpt\b/i.test(text)?checkLPT(text,opts):checkLetter(text,type,opts)}
 
-const API={TAX,PERIODS,classify,parsePayslip,recompute,checkPayslip,checkLetter,checkEnergy,parseEnergy,checkInsurance,checkLPT,lptBand,lptBasic,redact,explain,datesIn,money,round2};
+const API={TAX,PERIODS,classify,parsePayslip,recompute,checkPayslip,checkLetter,checkEnergy,parseEnergy,checkInsurance,checkLPT,lptBand,lptBasic,redact,checkQuote,explain,datesIn,money,round2};
 root.DocsCore=API; if(typeof module!=="undefined")module.exports=API;
 })(typeof window!=="undefined"?window:globalThis);
