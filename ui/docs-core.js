@@ -237,7 +237,7 @@ function checkInsurance(text,opts={}){
     sections[name]=OFF.test(rest)?false:ON.test(rest)?true:null;break}
   const off=Object.keys(sections).filter(k=>sections[k]===false);
   if(off.length)problems.push({text:`Not covered: ${off.join(", ")}.`,confidence:"medium",quote:L.filter(l=>SECTIONS.some(([n,re])=>off.includes(n)&&re.test(l))).join(" / ")});
-  const exLine=L.find(l=>/\b(standard |policy |voluntary )?excess\b/i.test(l)&&!/subsidence|flood|escape of water/i.test(l)&&lastMoney(l)!=null);
+  const exLine=L.find(l=>/\b(standard |policy |voluntary )?excess\b/i.test(l)&&!/(subsidence|flood|escape of water)\W*$/i.test(l.slice(0,l.search(/excess/i)))&&lastMoney(l)!=null);
   const excess=exLine?money(exLine.slice(exLine.search(/excess/i))):null;
   if(excess!=null&&excess>=500)problems.push({text:`Excess is ${eur(excess)}: you pay that much of every claim.`,confidence:"medium",quote:exLine});
   const ncdLine=L.find(l=>/no claims?|\bncd\b|\bncb\b/i.test(l));
@@ -269,7 +269,7 @@ function lptBasic(b){if(b===1)return 95;if(b===2)return 235;if(!b||b>19)return n
   const mid=315000+(b-3)*105000+52500;return Math.round(Math.min(mid,1260000)*0.000906+Math.max(0,mid-1260000)*0.0025)}
 function checkLPT(text,opts={}){
   const c=checkLetter(text,"revenue",opts), L=linesOf(text), problems=c.problems.filter(p=>!/amount due/.test(p.text));
-  const bm=/\bband\s*(\d{1,2})\b/i.exec(text), band=bm?+bm[1]:null;
+  const bm=/\bband\s*:?\s*(\d{1,2})\b/i.exec(text), band=bm?+bm[1]:null;
   const vl=L.find(l=>/valuation|market value|declared|value of (the|your) property/i.test(l)&&!/\bband\b/i.test(l)&&(lastMoney(l)||0)>=10000);
   const value=vl?lastMoney(vl):null;
   const ll=L.find(l=>/liability|lpt (due|payable|charge|amount)|amount (due|payable)|annual (charge|lpt)|charge for 20\d\d|total (due|payable)/i.test(l)&&(lastMoney(l)||0)>0&&lastMoney(l)<20000);
