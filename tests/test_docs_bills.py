@@ -73,6 +73,14 @@ class BillsTest(unittest.TestCase):
         self.assertEqual(c["type"], "energy")
         self.assertIn("Couldn't read units", c["problems"][0]["text"])
 
+    def test_energy_table_layout(self):
+        t = ("Example Energy electricity bill MPRN 1\nBilling period 01/10/2026 - 30/11/2026\nDescription Units Unit price Amount\n"
+             "Day 450 kWh 35.00c €157.50\nNight 120 kWh €0.1800 €21.60\nStanding Charge 61 days €0.7500 €45.75\n"
+             "Total charges excl. VAT €224.85\nVAT 9% €20.24\nAmount due €245.09")
+        c = self.card(t)
+        self.assertEqual((c["facts"]["kwh"], c["facts"]["vat"], c["facts"]["total"]), (570, 20.24, 245.09))
+        self.assertEqual(c["summary"][2], "The bill adds up. Nothing wrong.")
+
     def test_home_insurance(self):
         c = self.card(policy())
         self.assertEqual(c["type"], "insurance")

@@ -111,6 +111,15 @@ class DocsCoreTest(unittest.TestCase):
         self.assertIn("Policy number [hidden]", r)
         self.assertIn("Gross Pay 4,200.00 on 25/09/2026", r)
 
+    def test_other_payslip_layouts(self):
+        lines = ("Example Ltd Payslip\nPay Date 25/09/2026 Monthly\nER PRSI 464.10\nGross Pay to date 37,800.00\n"
+                 "Gross Pay 4,200.00\nTax Paid 710.77\nUSC 90.06\nEE PRSI 176.40\nNet Pay 3,222.77")
+        table = ("Example Ltd Payslip Pay Date 25/09/2026 Monthly\nGross Pay PAYE USC PRSI Net Pay\n"
+                 "4,200.00 710.77 90.06 176.40 3,222.77\nTax Credits 333.33 Std Rate Cut Off 3,666.67")
+        for t in (lines, table):                      # year-to-date, employer PRSI and PDF tables must not be read as this period
+            p = self.run_js(f"D.parsePayslip({json.dumps(t)})")
+            self.assertEqual([p[k] for k in ("gross", "paye", "usc", "prsi", "net")], [4200, 710.77, 90.06, 176.4, 3222.77], t)
+
 
 if __name__ == "__main__":
     unittest.main()
