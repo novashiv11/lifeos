@@ -45,12 +45,18 @@ async function save(){const iv=crypto.getRandomValues(new Uint8Array(12));
 const loadScript=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("Couldn't load the reader. Check your internet once, then it works offline."));document.head.append(s)});
 async function ocr(img){busy("Reading the photo on your phone… (first time downloads the reader)");
   await loadScript(OCR);const w=await Tesseract.createWorker("eng");try{return (await w.recognize(img)).data.text}finally{await w.terminate()}}
+// Group pdf.js text pieces into visual lines. Pieces whose baselines are within half a text height belong to one line,
+// so a bold 15px label and its 13px value stay together (fixed y-buckets split them).
+function pdfLines(items){const rows=[];
+  const its=items.filter(i=>i.str.trim()).map(i=>({s:i.str,x:i.transform[4],y:i.transform[5],h:Math.abs(i.height||i.transform[3])||10})).sort((a,b)=>b.y-a.y);
+  for(const it of its){const r=rows.find(r=>Math.abs(r.y-it.y)<=Math.max(2,Math.min(r.h,it.h)*0.5));
+    if(r)r.its.push(it);else rows.push({y:it.y,h:it.h,its:[it]})}
+  return rows.sort((a,b)=>b.y-a.y).map(r=>r.its.sort((a,b)=>a.x-b.x).map(i=>i.s).join(" ")).join("\n")}
 async function pdfText(buf){
   await loadScript(PDFJS);pdfjsLib.GlobalWorkerOptions.workerSrc="vendor/pdfjs/pdf.worker.min.js";
   const pdf=await pdfjsLib.getDocument({data:buf}).promise, out=[];
-  for(let n=1;n<=Math.min(pdf.numPages,10);n++){const page=await pdf.getPage(n), tc=await page.getTextContent(), rows=new Map();
-    for(const it of tc.items){if(!it.str.trim())continue;const y=Math.round(it.transform[5]/3);(rows.get(y)||rows.set(y,[]).get(y)).push(it)}
-    let text=[...rows.entries()].sort((a,b)=>b[0]-a[0]).map(([,its])=>its.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(" ")).join("\n");
+  for(let n=1;n<=Math.min(pdf.numPages,10);n++){const page=await pdf.getPage(n), tc=await page.getTextContent();
+    let text=pdfLines(tc.items);
     if(text.replace(/\s/g,"").length<20){ // scanned page: render it and OCR it
       const vp=page.getViewport({scale:2}), c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;
       await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;text=await ocr(c)}
@@ -150,5 +156,5 @@ document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.c
 });
 
 window.EXTRA_VIEWS=window.EXTRA_VIEWS||{};
-EXTRA_VIEWS.docs={title:"Papers",render:render3,mount(){},menu:{icon:"📄",title:"Papers",sub:""},_test:{S,load,save,explainText,keep,paperPrompt}};
+EXTRA_VIEWS.docs={title:"Papers",render:render3,mount(){},menu:{icon:"📄",title:"Papers",sub:""},_test:{S,load,save,explainText,keep,paperPrompt,pdfLines}};
 })();
