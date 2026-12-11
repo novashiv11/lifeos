@@ -120,6 +120,40 @@ class DocsCoreTest(unittest.TestCase):
             p = self.run_js(f"D.parsePayslip({json.dumps(t)})")
             self.assertEqual([p[k] for k in ("gross", "paye", "usc", "prsi", "net")], [4200, 710.77, 90.06, 176.4, 3222.77], t)
 
+    def test_date_formats_and_negative_deductions(self):
+        self.assertEqual([d["iso"] for d in self.run_js(
+            'D.datesIn("25 September 2026, Sep 25, 2026, 25-Sep-2026, 25.09.2026, 2026-09-25, 1st March 2027")')],
+            ["2026-09-25"] * 5 + ["2027-03-01"])
+        t = ("EXAMPLE LTD Payslip\nPay Date: 25-Sep-2026 Monthly\nGross Pay €4,200.00\nPAYE -613.33\nUSC -87.07\n"
+             "PRSI -176.40\nNet Pay 3,323.20\nTax Credits 333.33\nStd Rate Cut Off 3,666.67")
+        c = self.card(t)
+        self.assertEqual((c["facts"]["payDate"], c["facts"]["paye"]), ("2026-09-25", 613.33))
+        self.assertEqual(c["summary"][2], "Tax, USC and PRSI match. Nothing to do.")
+
+    def test_weekly_and_fortnightly_round_trip(self):
+        for freq, gross in (("Weekly", 900), ("Fortnightly", 1800)):
+            n = 52 if freq == "Weekly" else 26
+            base = (f"EXAMPLE LTD Payslip\nPay Date: 10/07/2026 {freq}\nGross Pay {gross:.2f}\nNet Pay 1.00\n"
+                    f"Tax Credits {4000 / n:.2f}\nStd Rate Cut Off {44000 / n:.2f}")
+            r = self.run_js(f"D.recompute(D.parsePayslip({json.dumps(base)}))")
+            t = base + f"\nPAYE {r['paye']:.2f}\nUSC {r['usc']:.2f}\nPRSI {r['prsi']:.2f}"
+            c = self.card(t)
+            self.assertEqual(c["facts"]["frequency"], freq.lower())
+            self.assertEqual(c["summary"][2], "Tax, USC and PRSI match. Nothing to do.", c["problems"])
+
+    def test_never_crashes_on_junk(self):
+        """Shuffled and cut-off lines from every kind of paper, plus junk: always a card with 3 clean summary lines."""
+        from tests.test_docs_bills import bill, policy
+        from tests.test_docs_lpt import lpt
+        from tests.test_docs_quote import quote
+        src = [slip(), bill(), policy(), lpt(), quote(), "", "€€€ ,,, 31/02/2026 band 99 kWh @", "x" * 20000]
+        js = ("(()=>{const src=" + json.dumps(src) + ";let seed=7,bad=[],n=0;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;"
+              "for(let i=0;i<300;i++){const L=src[i%src.length].split('\\n');"
+              "const t=i<src.length?src[i]:L.sort(()=>rnd()-0.5).slice(0,1+Math.floor(rnd()*L.length)).join('\\n').slice(0,Math.floor(rnd()*4000));"
+              "try{const c=D.explain(t,{today:'2026-12-11'});n++;"
+              "if(c.summary.length!==3||c.summary.some(x=>typeof x!=='string'||/undefined|NaN|null/.test(x)))bad.push(c.summary.join('|'))}"
+              "catch(e){bad.push(String(e))}}return {n,bad}})()")
+        self.assertEqual(self.run_js(js), {"n": 300, "bad": []})
 
 if __name__ == "__main__":
     unittest.main()
