@@ -23,10 +23,10 @@ const nice=s=>s?new Date(s+"T12:00").toLocaleDateString("en-IE",{day:"numeric",m
 
 /* ---------- text helpers ---------- */
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
-const DATE_RE=/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b|\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.?,?\s+(\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b/ig;
+const DATE_RE=/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b|\b(\d{1,2})(?:st|nd|rd|th)?[\s-]+(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.?,?[\s-]+(\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/ig;
 function datesIn(text){const out=[];let m;DATE_RE.lastIndex=0;
   while((m=DATE_RE.exec(text))){let y,mo,d;
-    if(m[1]){d=+m[1];mo=+m[2];y=+m[3];if(y<100)y+=2000}else if(m[4]){d=+m[4];mo=MON[m[5].toLowerCase()];y=+m[6]}else{y=+m[7];mo=+m[8];d=+m[9]}
+    if(m[1]){d=+m[1];mo=+m[2];y=+m[3];if(y<100)y+=2000}else if(m[4]){d=+m[4];mo=MON[m[5].toLowerCase()];y=+m[6]}else if(m[7]){y=+m[7];mo=+m[8];d=+m[9]}else{mo=MON[m[10].toLowerCase()];d=+m[11];y=+m[12]}
     if(mo>=1&&mo<=12&&d>=1&&d<=31&&y>2000&&y<2100)out.push({iso:`${y}-${pad(mo)}-${pad(d)}`,at:m.index})}
   return out}
 const MONEY_RE=/(?:€|eur\s*)?\s*(-?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|-?\d+(?:\.\d{1,2})?)(?![\d.,]*\s*%)(?![\d\/])/i;
@@ -92,6 +92,7 @@ function parsePayslip(text){
     variable:{}};
   for(const [k,re] of [["overtime",/overtime|\bot\b/i],["on-call",/on[- ]?call|standby/i],["bonus",/bonus|commission/i],["shift",/shift allowance|shift premium/i]]){
     const v=field(L,[re]);if(v!=null)p.variable[k]=v}
+  for(const k of ["paye","usc","prsi","pension"])if(p[k]!=null)p[k]=Math.abs(p[k]); // "-613.33" on some payslips
   if(p.gross==null&&p.basic!=null&&!Object.keys(p.variable).length)p.gross=p.basic;
   return p}
 function prsiRate(cfg,date){let r=cfg.prsi[0][0];for(const [rate,from] of cfg.prsi)if(!date||date>=from)r=rate;return r}
